@@ -336,7 +336,100 @@ restoreInput.onchange = async event => {
 
  event.target.value = '';
 };
-  // Restore edit button behavior after a new-order reset.
+// ===== TEMPORARY ITEMS + OTHER PRODUCT CATEGORY =====
+
+// Add "Otros" to the permanent product category dropdown.
+const previousRenderAllForOther = renderAll;
+renderAll = function(){
+    previousRenderAllForOther();
+
+    const categorySelect = document.getElementById('pCat');
+
+    if(!Array.from(categorySelect.options).some(o => o.value === 'Otros')){
+        categorySelect.add(new Option('Otros','Otros'));
+    }
+};
+
+// Create the temporary item button and entry panel.
+const manualButton = document.createElement('button');
+manualButton.type = 'button';
+manualButton.className = 'secondary';
+manualButton.textContent = '+ Artículo temporal';
+
+const manualPanel = document.createElement('div');
+manualPanel.className = 'panel hidden';
+manualPanel.style.marginTop = '10px';
+manualPanel.innerHTML = `
+    <h3>Artículo temporal</h3>
+    <label>Descripción del artículo</label>
+    <input id="manualItemName" placeholder="Escriba el nombre o descripción">
+
+    <label>Precio en Gs.</label>
+    <input id="manualItemPrice" type="number" min="1" placeholder="Ingrese el precio">
+
+    <div class="actions">
+        <button type="button" id="addManualItem">Agregar al pedido</button>
+        <button type="button" id="cancelManualItem" class="secondary">Cancelar</button>
+    </div>
+    <p class="muted">Este artículo solo pertenece a este pedido. No se guarda en el catálogo.</p>
+`;
+
+// Place the button and panel below product search.
+const searchInput = document.getElementById('buscar');
+searchInput.insertAdjacentElement('afterend', manualButton);
+manualButton.insertAdjacentElement('afterend', manualPanel);
+
+manualButton.onclick = () => {
+    manualPanel.classList.toggle('hidden');
+    if(!manualPanel.classList.contains('hidden')){
+        document.getElementById('manualItemName').focus();
+    }
+};
+
+document.getElementById('cancelManualItem').onclick = () => {
+    manualPanel.classList.add('hidden');
+};
+
+document.getElementById('addManualItem').onclick = () => {
+    const name = document.getElementById('manualItemName').value.trim();
+    const price = Number(document.getElementById('manualItemPrice').value);
+
+    if(!name){
+        alert('Ingrese la descripción del artículo.');
+        return;
+    }
+
+    if(!Number.isFinite(price) || price <= 0){
+        alert('Ingrese un precio válido.');
+        return;
+    }
+
+    cart.push({
+        productId: 'manual_' + uid(),
+        name: name,
+        cat: 'Otros',
+        price: price,
+        qty: 1,
+        note: '',
+        temporary: true
+    });
+
+    document.getElementById('manualItemName').value = '';
+    document.getElementById('manualItemPrice').value = '';
+    manualPanel.classList.add('hidden');
+
+    renderCart();
+};
+
+// Clear temporary item fields when starting a new order.
+const previousResetForTemporary = resetForm;
+resetForm = function(){
+    previousResetForTemporary();
+    document.getElementById('manualItemName').value = '';
+    document.getElementById('manualItemPrice').value = '';
+    manualPanel.classList.add('hidden');
+};
+ // Restore edit button behavior after a new-order reset.
 const originalReset=resetForm;resetForm=function(){originalReset();document.getElementById('saveOrder').onclick=orderPlace};
 syncType();renderAll();renderCart();document.getElementById('dateFrom').value=new Date().toISOString().slice(0,10);document.getElementById('dateTo').value=new Date().toISOString().slice(0,10);setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleString('es-PY'),1000);
 </script></body></html>
