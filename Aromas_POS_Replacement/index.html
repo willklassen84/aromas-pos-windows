@@ -40,7 +40,303 @@ function renderProductAdmin(){let q=document.getElementById('productSearch').val
 function renderCash(){let from=document.getElementById('dateFrom').value,to=document.getElementById('dateTo').value;let ps=orders.flatMap(o=>(o.payments||[]).map(p=>({...p,order:o}))).filter(p=>{let d=p.date.slice(0,10);return(!from||d>=from)&&(!to||d<=to)});let sum=m=>ps.filter(p=>p.method===m).reduce((s,p)=>s+p.amount,0);document.getElementById('cashSummary').innerHTML=`<div class="split"><div class="panel"><b>Efectivo</b><div class="total">${fmt(sum('Efectivo'))}</div></div><div class="panel"><b>Transferencias</b><div class="total">${fmt(sum('Transferencia'))}</div></div><div class="panel"><b>Tarjetas</b><div class="total">${fmt(sum('Tarjeta'))}</div></div><div class="panel"><b>Total recibido</b><div class="total">${fmt(ps.reduce((s,p)=>s+p.amount,0))}</div></div></div><h3>Movimientos</h3><table><tr><th>Hora</th><th>Pedido</th><th>Medio</th><th>Importe</th></tr>${ps.map(p=>`<tr><td>${new Date(p.date).toLocaleString('es-PY')}</td><td>#${p.order.no}</td><td>${p.method}</td><td>${fmt(p.amount)}</td></tr>`).join('')}</table>`}
 function renderAll(){renderCats();renderProducts();renderOrders();renderProductAdmin();document.getElementById('dataInfo').textContent=`${products.length} productos · ${orders.length} pedidos guardados.`;renderCash();let opts=['Milanesas','Guarniciones','Lomitos','Papas','César’s Chicken','Salsas','Picadas','Hamburguesas','Pizzas','Cervezas','Whisky','Vinos','Gaseosas'];document.getElementById('pCat').innerHTML=opts.map(c=>`<option>${c}</option>`).join('')}
 function showTab(t){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));}document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));function syncType(){let t=document.getElementById('tipo').value;document.getElementById('mesaBox').classList.toggle('hidden',t==='Llevar');document.getElementById('cliente').placeholder=t==='Llevar'?'Nombre obligatorio':'Opcional'}document.getElementById('tipo').onchange=syncType;document.getElementById('mesa').innerHTML=[1,2,3,4,5,6,7,8,9,20,30,40].map(n=>`<option>${n}</option>`).join('');document.getElementById('buscar').oninput=renderProducts;document.getElementById('saveOrder').onclick=orderPlace;document.getElementById('clearCart').onclick=()=>{if(confirm('¿Vaciar pedido actual?'))resetForm()};document.getElementById('historySearch').oninput=renderOrders;document.getElementById('historyFilter').onchange=renderOrders;document.getElementById('productSearch').oninput=renderProductAdmin;document.getElementById('addProduct').onclick=()=>{let name=document.getElementById('pName').value.trim(),cat=document.getElementById('pCat').value,price=Number(document.getElementById('pPrice').value);if(!name||price<0||!price)return alert('Ingrese nombre y precio válido.');products.push({id:uid(),name,cat,price,available:true});document.getElementById('pName').value='';document.getElementById('pPrice').value='';persist();renderAll()};document.getElementById('refreshCash').onclick=renderCash;document.getElementById('backup').onclick=()=>download('aromas-respaldo-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({products,orders,version:2},null,2),'application/json');document.getElementById('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.products)||!Array.isArray(d.orders))throw 0;if(!confirm('Esto reemplazará los datos actuales. ¿Continuar?'))return;products=d.products;orders=d.orders;persist();renderAll();alert('Respaldo restaurado.')}catch{alert('Archivo de respaldo no válido.')}e.target.value=''};document.getElementById('exportCsv').onclick=()=>download('aromas-productos.csv','categoria,nombre,precio,disponible\n'+products.map(p=>[p.cat,p.name,p.price,p.available].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');function download(n,s,t){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([s],{type:t}));a.href=u;a.download=n;a.click();URL.revokeObjectURL(u)}
-// Restore edit button behavior after a new-order reset.
+// ===== AROMA'S POS UPDATE: DARK THEME + TABLE MANAGEMENT =====
+
+// Dark theme
+const darkStyle = document.createElement('style');
+darkStyle.textContent = `
+:root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;color:#e5edf3;background:#111820}
+body{background:#111820;color:#e5edf3}
+header{background:#080e14;color:#fff;border-bottom:1px solid #34424e}
+.tabs{background:#17232e;border-bottom:1px solid #34424e}
+.tabs button,.cats button{background:#263744;color:#e5edf3}
+.tabs button.active,.cats button.active{background:#147da5;color:white}
+button{background:#147da5;color:white}
+button.secondary,.secondary{background:#344653;color:#e5edf3}
+button.danger,.danger{background:#a83e43;color:white}
+button.good,.good{background:#238458;color:white}
+.panel,.order{background:#1b2833;color:#e5edf3;border:1px solid #354653}
+input,select,textarea{background:#111b24;color:#e5edf3;border:1px solid #455765}
+label,.muted,small,th{color:#aabac5}
+.prod{background:#263744;color:#f1f5f8;border:1px solid #455765}
+.cartline{border-bottom:1px solid #354653}
+td,th{border-bottom:1px solid #354653}
+.pill{background:#344653;color:#e5edf3}
+.note{background:#493d20;color:#ffe5a6}
+#mesaAdminList button{margin:3px}
+@media print{
+ body{background:white!important;color:black!important}
+ .panel,.order{background:white!important;color:black!important}
+}
+`;
+document.head.appendChild(darkStyle);
+
+// Exterior tables: defaults and saved custom tables
+let exteriorTables = JSON.parse(
+ localStorage.getItem('aromas_exterior_tables') || 'null'
+) || ['20','30','40'];
+
+function saveExteriorTables(){
+ localStorage.setItem(
+  'aromas_exterior_tables',
+  JSON.stringify(exteriorTables)
+ );
+}
+
+function refreshTableOptions(){
+ const type = document.getElementById('tipo').value;
+ const mesa = document.getElementById('mesa');
+ const previous = mesa.value;
+
+ let options = type === 'Interior'
+  ? ['1','2','3','4','5','6','7','8','9']
+  : exteriorTables;
+
+ mesa.innerHTML = options.map(n =>
+  `<option value="${esc(n)}">${esc(n)}</option>`
+ ).join('');
+
+ if(options.includes(previous)){
+  mesa.value = previous;
+ }
+}
+
+function updatedSyncType(){
+ const type = document.getElementById('tipo').value;
+ document.getElementById('mesaBox').classList.toggle(
+  'hidden',type === 'Llevar'
+ );
+ document.getElementById('cliente').placeholder =
+  type === 'Llevar' ? 'Nombre obligatorio' : 'Opcional';
+
+ refreshTableOptions();
+}
+
+document.getElementById('tipo').onchange = updatedSyncType;
+
+// Add the Mesas tab
+const mesaTab = document.createElement('button');
+mesaTab.dataset.tab = 'mesas';
+mesaTab.textContent = 'Mesas';
+document.querySelector('.tabs').appendChild(mesaTab);
+
+// Add the Mesas management screen
+const mesaSection = document.createElement('section');
+mesaSection.id = 'mesas';
+mesaSection.className = 'hidden';
+mesaSection.innerHTML = `
+ <div class="panel">
+  <h2>Administrar mesas exteriores</h2>
+  <p class="muted">
+   Las mesas interiores son fijas: 1 a 9.
+   Aquí puede administrar las mesas exteriores.
+  </p>
+  <div class="row">
+   <div>
+    <label>Número o nombre de mesa</label>
+    <input id="newExteriorTable"
+     placeholder="Ejemplo: 13, 14 o Patio 1">
+   </div>
+   <button id="addExteriorTable">Agregar mesa</button>
+  </div>
+  <h3>Mesas exteriores registradas</h3>
+  <div id="mesaAdminList"></div>
+ </div>
+`;
+document.querySelector('main').appendChild(mesaSection);
+
+// Update tab navigation, including the new Mesas tab
+document.querySelectorAll('.tabs button').forEach(button => {
+ button.onclick = () => showTab(button.dataset.tab);
+});
+
+function renderExteriorTables(){
+ const list = document.getElementById('mesaAdminList');
+
+ list.innerHTML = exteriorTables.map((table,index) => `
+  <div class="order">
+   <div class="row">
+    <div>
+     <b>${esc(table)}</b>
+    </div>
+    <button class="secondary" data-rename-table="${index}">
+     Renombrar
+    </button>
+    <button class="danger" data-delete-table="${index}">
+     Eliminar
+    </button>
+   </div>
+  </div>
+ `).join('') || '<p class="muted">No hay mesas exteriores.</p>';
+
+ list.querySelectorAll('[data-rename-table]').forEach(button => {
+  button.onclick = () => {
+   const index = Number(button.dataset.renameTable);
+   const oldName = exteriorTables[index];
+   const newName = prompt('Nuevo nombre o número de mesa:',oldName);
+
+   if(newName === null) return;
+
+   const clean = newName.trim();
+   if(!clean) return alert('Ingrese un nombre válido.');
+
+   if(exteriorTables.some((t,i) =>
+    i !== index && t.toLowerCase() === clean.toLowerCase()
+   )){
+    return alert('Esa mesa ya existe.');
+   }
+
+   const inUse = orders.some(o =>
+    o.type === 'Exterior' && o.table === oldName &&
+    o.status !== 'Cerrado'
+   );
+
+   if(inUse && !confirm(
+    'Hay un pedido activo en esta mesa. ¿Renombrarla igualmente?'
+   )) return;
+
+   exteriorTables[index] = clean;
+   orders.forEach(o => {
+    if(o.type === 'Exterior' && o.table === oldName){
+     o.table = clean;
+    }
+   });
+
+   saveExteriorTables();
+   persist();
+   renderExteriorTables();
+   refreshTableOptions();
+   renderOrders();
+  };
+ });
+
+ list.querySelectorAll('[data-delete-table]').forEach(button => {
+  button.onclick = () => {
+   const index = Number(button.dataset.deleteTable);
+   const table = exteriorTables[index];
+
+   const inUse = orders.some(o =>
+    o.type === 'Exterior' && o.table === table &&
+    o.status !== 'Cerrado'
+   );
+
+   if(inUse){
+    return alert(
+     'No se puede eliminar esta mesa porque tiene un pedido activo.'
+    );
+   }
+
+   if(!confirm('¿Eliminar la mesa '+table+'?')) return;
+
+   exteriorTables.splice(index,1);
+   saveExteriorTables();
+   renderExteriorTables();
+   refreshTableOptions();
+  };
+ });
+}
+
+document.getElementById('addExteriorTable').onclick = () => {
+ const input = document.getElementById('newExteriorTable');
+ const name = input.value.trim();
+
+ if(!name) return alert('Ingrese un número o nombre de mesa.');
+
+ if(exteriorTables.some(t =>
+  t.toLowerCase() === name.toLowerCase()
+ )){
+  return alert('Esa mesa ya existe.');
+ }
+
+ exteriorTables.push(name);
+ exteriorTables.sort((a,b) =>
+  a.localeCompare(b,undefined,{numeric:true})
+ );
+
+ saveExteriorTables();
+ input.value = '';
+ renderExteriorTables();
+ refreshTableOptions();
+};
+
+renderExteriorTables();
+refreshTableOptions();
+
+// Keep the correct table list when editing an existing order
+const previousEditOrder = editOrder;
+editOrder = function(id){
+ previousEditOrder(id);
+ refreshTableOptions();
+
+ const order = orders.find(o => o.id === id);
+ if(order && order.type !== 'Llevar'){
+  if(!Array.from(document.getElementById('mesa').options)
+    .some(option => option.value === order.table)){
+   const option = document.createElement('option');
+   option.value = order.table;
+   option.textContent = order.table;
+   document.getElementById('mesa').appendChild(option);
+  }
+  document.getElementById('mesa').value = order.table;
+ }
+};
+
+// Keep custom tables in backups
+const previousBackup = document.getElementById('backup').onclick;
+document.getElementById('backup').onclick = () => {
+ download(
+  'aromas-respaldo-'+new Date().toISOString().slice(0,10)+'.json',
+  JSON.stringify({
+   products,
+   orders,
+   exteriorTables,
+   version:3
+  },null,2),
+  'application/json'
+ );
+};
+
+// Restore exterior tables when restoring a backup
+const restoreInput = document.getElementById('restore');
+const previousRestore = restoreInput.onchange;
+
+restoreInput.onchange = async event => {
+ const file = event.target.files[0];
+ if(!file) return;
+
+ try{
+  const data = JSON.parse(await file.text());
+
+  if(!Array.isArray(data.products) ||
+     !Array.isArray(data.orders)){
+   throw new Error('Invalid backup');
+  }
+
+  if(!confirm('Esto reemplazará los datos actuales. ¿Continuar?')){
+   event.target.value = '';
+   return;
+  }
+
+  products = data.products;
+  orders = data.orders;
+
+  if(Array.isArray(data.exteriorTables)){
+   exteriorTables = data.exteriorTables;
+  }
+
+  saveExteriorTables();
+  persist();
+  renderAll();
+  renderExteriorTables();
+  refreshTableOptions();
+  alert('Respaldo restaurado correctamente.');
+ }catch(error){
+  alert('Archivo de respaldo no válido.');
+ }
+
+ event.target.value = '';
+};
+  // Restore edit button behavior after a new-order reset.
 const originalReset=resetForm;resetForm=function(){originalReset();document.getElementById('saveOrder').onclick=orderPlace};
 syncType();renderAll();renderCart();document.getElementById('dateFrom').value=new Date().toISOString().slice(0,10);document.getElementById('dateTo').value=new Date().toISOString().slice(0,10);setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleString('es-PY'),1000);
 </script></body></html>
