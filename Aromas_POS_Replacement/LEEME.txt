@@ -1,0 +1,19 @@
+RESTAURANTE AROMA'S POS - WINDOWS
+
+1. Extraiga TODO el ZIP a una carpeta nueva.
+2. Haga doble clic en INICIAR-AROMAS.bat.
+3. Se abrirá el POS local en Microsoft Edge. No necesita internet para operar.
+4. El catálogo inicia cargado con los productos y precios extraídos del menú PDF.
+5. Los datos se guardan en el perfil de Edge de este PC. En Respaldo puede descargar un JSON.
+6. Para imprimir, permita ventanas emergentes. En el diálogo de impresión elija POS-80C. El ticket de cocina excluye Cervezas, Whisky, Vinos y Gaseosas.
+
+FUNCIONES INCLUIDAS
+- Nuevo pedido para mesas interiores 1-9 y exteriores 20, 30, 40; pedidos para llevar con nombre.
+- Catálogo editable, productos disponibles/no disponibles.
+- Editar pedidos existentes y agregar/quitar productos. Los pagos anteriores se conservan y el saldo se recalcula.
+- Pagos parciales y múltiples medios: efectivo, transferencia y tarjeta.
+- Estados de pedido, historial, impresión de cocina y cuenta del cliente.
+- Resumen de pagos por medio y exportación de respaldo.
+
+IMPORTANTE
+Esta es una aplicación web local, no un instalador EXE. La impresión utiliza el diálogo de impresión de Edge/Windows; seleccione POS-80C. No borre los datos del navegador. Descargue respaldos periódicamente.
