@@ -577,7 +577,7 @@ function addCustomerCreditPanel(){
  const main=document.querySelector('main');
  const tab=document.createElement('button');tab.dataset.tab='clientes';tab.textContent='Clientes / Créditos';document.querySelector('.tabs').appendChild(tab);
  const section=document.createElement('section');section.id='clientes';section.className='hidden';
- section.innerHTML='<div class="panel"><h2>Clientes</h2><input type="hidden" id="customerId"><div class="row"><div><label>Nombre / Razón social</label><input id="customerName" placeholder="Nombre del cliente"></div><div><label>RUC / CI</label><input id="customerDocument" placeholder="RUC o cédula"></div><div><label>Teléfono</label><input id="customerPhone" placeholder="Teléfono"></div></div><label>Dirección</label><input id="customerAddress" placeholder="Dirección del cliente"><div class="actions"><button id="saveCustomer">Guardar cliente</button><button class="secondary" id="clearCustomer">Limpiar</button></div><div id="customerTable"></div></div><div class="panel"><h2>Cuentas de crédito</h2><p class="muted">El saldo se calcula automáticamente con los pedidos marcados a crédito y todos sus pagos parciales.</p><div id="creditAccounts"></div></div>';
+ section.innerHTML='<div class="panel"><h2>Clientes</h2><input type="hidden" id="customerId"><div class="row"><div><label>Nombre / Razón social</label><input id="customerName" placeholder="Nombre del cliente"></div><div><label>RUC / CI</label><input id="customerDocument" placeholder="RUC o cédula"><div class="actions"><button type="button" class="secondary" id="searchRuc">Buscar RUC</button></div><small id="rucLookupStatus" class="muted"></small></div><div><label>Teléfono</label><input id="customerPhone" placeholder="Teléfono"></div></div><label>Dirección</label><input id="customerAddress" placeholder="Dirección del cliente"><div class="actions"><button id="saveCustomer">Guardar cliente</button><button class="secondary" id="clearCustomer">Limpiar</button></div><div id="customerTable"></div></div><div class="panel"><h2>Cuentas de crédito</h2><p class="muted">El saldo se calcula automáticamente con los pedidos marcados a crédito y todos sus pagos parciales.</p><div id="creditAccounts"></div></div>';
  main.appendChild(section);
  tab.onclick=()=>showTab('clientes');
  document.getElementById('saveCustomer').onclick=()=>{
@@ -589,6 +589,26 @@ function addCustomerCreditPanel(){
   saveCustomers();clearCustomerForm();renderAll();
  };
  document.getElementById('clearCustomer').onclick=clearCustomerForm;
+ document.getElementById('searchRuc').onclick=async()=>{
+  const field=document.getElementById('customerDocument'),status=document.getElementById('rucLookupStatus');
+  const raw=field.value.trim();
+  if(!raw)return alert('Ingrese el RUC del cliente.');
+  const ruc=raw.replace(/\\./g,'').replace(/\\s/g,'');
+  status.textContent='Buscando en el padrón de contribuyentes...';
+  const btn=document.getElementById('searchRuc');btn.disabled=true;
+  try{
+   const response=await fetch('https://turuc.com.py/api/contribuyente/'+encodeURIComponent(ruc),{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw new Error(response.status===404?'No se encontró ese RUC.':'No se pudo consultar el servicio.');
+   const result=await response.json(),data=result.data;
+   if(!data||!data.razonSocial)throw new Error(result.message||'No se encontró información para ese RUC.');
+   document.getElementById('customerName').value=data.razonSocial;
+   if(data.ruc)field.value=data.ruc;
+   status.textContent='Contribuyente encontrado: '+(data.estado||'Estado no informado')+'. Verifique los datos antes de guardar.';
+  }catch(e){status.textContent=e.message||'Error de conexión. Puede ingresar los datos manualmente.';}
+  finally{btn.disabled=false;}
+ };
+ document.getElementById('customerDocument').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('searchRuc').click();}});
+
 }
 function clearCustomerForm(){['customerId','customerName','customerDocument','customerPhone','customerAddress'].forEach(id=>document.getElementById(id).value='');document.getElementById('saveCustomer').textContent='Guardar cliente';}
 function renderCreditAccounts(){
