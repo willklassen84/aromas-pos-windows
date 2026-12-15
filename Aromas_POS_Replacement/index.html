@@ -521,24 +521,31 @@ function customerBalance(id){
  return orderBalance+movementBalance;
 }
 function creditMovementsFor(id){const c=customerById(id);return c&&Array.isArray(c.creditMovements)?c.creditMovements:[];}
-function addCreditMovement(){
+function addCreditMovement(customerId){
   const modal=document.getElementById('creditMovementModal');
   if(!modal)return alert('No se pudo abrir el formulario de movimiento.');
+  const sel=document.getElementById('creditMoveCustomer');
+  sel.innerHTML='<option value="">-- Seleccione un cliente guardado --</option>'+customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+(c.document?' · '+esc(c.document):'')+'</option>').join('')+'<option value="__new__">+ Crear cliente nuevo</option>';
+  sel.value=customerId||'';
+  document.getElementById('creditMoveName').value='';
+  document.getElementById('creditMoveNewWrap').classList.toggle('hidden',!!customerId);
   modal.classList.remove('hidden');
-  document.getElementById('creditMoveName').focus();
  }
  function closeCreditMovement(){document.getElementById('creditMovementModal').classList.add('hidden');}
  function saveCreditMovement(){
+  const selected=document.getElementById('creditMoveCustomer').value;
   const name=document.getElementById('creditMoveName').value.trim();
   const normalized=document.getElementById('creditMoveType').value;
   const effect=document.getElementById('creditMoveEffect').value;
   const raw=document.getElementById('creditMoveAmount').value.trim();
   const amount=Number(raw.replace(/\./g,'').replace(/,/g,'.'));
   const description=document.getElementById('creditMoveDescription').value.trim();
-  if(!name)return alert('Ingrese el nombre del cliente.');
+  if(!selected)return alert('Seleccione un cliente guardado o elija Crear cliente nuevo.');
+  if(selected==='__new__'&&!name)return alert('Ingrese el nombre del cliente nuevo.');
   if(!Number.isFinite(amount)||amount<=0)return alert('Ingrese un importe válido mayor que cero.');
   if(!description)return alert('Ingrese una descripción del movimiento.');
-  const c=ensureCustomer(name);if(!c)return;
+  const c=selected==='__new__'?ensureCustomer(name):customerById(selected);
+  if(!c)return alert('No se encontró el cliente seleccionado.');
   const direction=normalized==='pago'?'credit':normalized==='otro'?(effect==='disminuye'?'credit':'debit'):'debit';
   if(!Array.isArray(c.creditMovements))c.creditMovements=[];
   c.creditMovements.push({id:uid(),type:normalized==='pago'?'Pago':normalized==='otro'?'Otro':'Crédito',direction,amount,description,date:new Date().toISOString()});
@@ -682,10 +689,11 @@ function addCustomerCreditPanel(){
  const main=document.querySelector('main');
  const tab=document.createElement('button');tab.dataset.tab='clientes';tab.textContent='Clientes / Créditos';document.querySelector('.tabs').appendChild(tab);
  const section=document.createElement('section');section.id='clientes';section.className='hidden';
- section.innerHTML='<div class="panel"><h2>Clientes</h2><input type="hidden" id="customerId"><div class="row"><div><label>Nombre / Razón social</label><input id="customerName" placeholder="Nombre del cliente"></div><div><label>RUC / CI</label><input id="customerDocument" placeholder="RUC o cédula"><div class="actions"><button type="button" class="secondary" id="searchRuc">Buscar RUC</button></div><small id="rucLookupStatus" class="muted"></small></div><div><label>Teléfono</label><input id="customerPhone" placeholder="Teléfono"></div></div><label>Dirección</label><input id="customerAddress" placeholder="Dirección del cliente"><div class="actions"><button id="saveCustomer">Guardar cliente</button><button class="secondary" id="clearCustomer">Limpiar</button></div><div id="customerTable"></div></div><div class="panel"><h2>Cuentas de crédito</h2><p class="muted">Pedidos a crédito y movimientos manuales: créditos, pagos y ajustes.</p><div class="actions"><button type="button" id="addCreditMovement">Agregar movimiento</button></div><div id="creditAccounts"></div></div><div id="creditMovementModal" class="hidden" style="position:fixed;inset:0;background:#0009;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px"><div class="panel" style="width:min(520px,100%);max-height:90vh;overflow:auto;margin:0;box-shadow:0 12px 40px #0005"><h2>Agregar movimiento a cuenta</h2><label>Cliente</label><input id="creditMoveName" autocomplete="off" placeholder="Nombre del cliente"><label>Tipo de movimiento</label><select id="creditMoveType"><option value="credito">Crédito (aumenta la deuda)</option><option value="pago">Pago (disminuye la deuda)</option><option value="otro">Otro / Ajuste</option></select><div id="creditMoveEffectWrap" class="hidden"><label>¿Qué efecto tiene?</label><select id="creditMoveEffect"><option value="aumenta">Aumenta la deuda</option><option value="disminuye">Disminuye la deuda</option></select></div><label>Importe en Gs.</label><input id="creditMoveAmount" inputmode="numeric" placeholder="Ej. 150000"><label>Descripción</label><input id="creditMoveDescription" placeholder="Motivo del movimiento"><div class="actions"><button type="button" id="saveCreditMovement">Guardar movimiento</button><button type="button" class="secondary" id="cancelCreditMovement">Cancelar</button></div></div></div>';
+ section.innerHTML='<div class="panel"><h2>Clientes</h2><input type="hidden" id="customerId"><div class="row"><div><label>Nombre / Razón social</label><input id="customerName" placeholder="Nombre del cliente"></div><div><label>RUC / CI</label><input id="customerDocument" placeholder="RUC o cédula"><div class="actions"><button type="button" class="secondary" id="searchRuc">Buscar RUC</button></div><small id="rucLookupStatus" class="muted"></small></div><div><label>Teléfono</label><input id="customerPhone" placeholder="Teléfono"></div></div><label>Dirección</label><input id="customerAddress" placeholder="Dirección del cliente"><div class="actions"><button id="saveCustomer">Guardar cliente</button><button class="secondary" id="clearCustomer">Limpiar</button></div><div id="customerTable"></div></div><div class="panel"><h2>Cuentas de crédito</h2><p class="muted">Pedidos a crédito y movimientos manuales: créditos, pagos y ajustes.</p><div class="actions"><button type="button" id="addCreditMovement">Agregar movimiento</button></div><div id="creditAccounts"></div></div><div id="creditMovementModal" class="hidden" style="position:fixed;inset:0;background:#0009;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px"><div class="panel" style="width:min(520px,100%);max-height:90vh;overflow:auto;margin:0;box-shadow:0 12px 40px #0005"><h2>Agregar movimiento a cuenta</h2><label>Cliente guardado</label><select id="creditMoveCustomer"><option value="">-- Seleccione un cliente guardado --</option></select><div id="creditMoveNewWrap" class="hidden"><label>Nombre del cliente nuevo</label><input id="creditMoveName" autocomplete="off" placeholder="Nombre del cliente"></div><label>Tipo de movimiento</label><select id="creditMoveType"><option value="credito">Crédito (aumenta la deuda)</option><option value="pago">Pago (disminuye la deuda)</option><option value="otro">Otro / Ajuste</option></select><div id="creditMoveEffectWrap" class="hidden"><label>¿Qué efecto tiene?</label><select id="creditMoveEffect"><option value="aumenta">Aumenta la deuda</option><option value="disminuye">Disminuye la deuda</option></select></div><label>Importe en Gs.</label><input id="creditMoveAmount" inputmode="numeric" placeholder="Ej. 150000"><label>Descripción</label><input id="creditMoveDescription" placeholder="Motivo del movimiento"><div class="actions"><button type="button" id="saveCreditMovement">Guardar movimiento</button><button type="button" class="secondary" id="cancelCreditMovement">Cancelar</button></div></div></div>';
  main.appendChild(section);
  tab.onclick=()=>showTab('clientes');
- document.getElementById('addCreditMovement').onclick=addCreditMovement;
+ document.getElementById('addCreditMovement').onclick=()=>addCreditMovement();
+  document.getElementById('creditMoveCustomer').onchange=function(){document.getElementById('creditMoveNewWrap').classList.toggle('hidden',this.value!=='__new__');};
   document.getElementById('saveCreditMovement').onclick=saveCreditMovement;
   document.getElementById('cancelCreditMovement').onclick=closeCreditMovement;
   document.getElementById('creditMoveType').onchange=()=>document.getElementById('creditMoveEffectWrap').classList.toggle('hidden',document.getElementById('creditMoveType').value!=='otro');
@@ -724,7 +732,9 @@ function clearCustomerForm(){['customerId','customerName','customerDocument','cu
 function renderCreditAccounts(){
  const box=document.getElementById('creditAccounts');if(!box)return;
  const rows=customers.map(c=>({c,b:customerBalance(c.id)})).filter(x=>x.b>0||x.c.inCreditAccounts).sort((a,b)=>b.b-a.b||a.c.name.localeCompare(b.c.name));
- box.innerHTML=rows.length?'<table><thead><tr><th>Cliente</th><th>Pedidos pendientes</th><th>Movimientos</th><th>Saldo total</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.c.name)+'</td><td>'+creditOrdersFor(x.c.id).filter(o=>o.total>paid(o)).length+'</td><td>'+creditMovementsFor(x.c.id).length+'</td><td><b>'+fmt(x.b)+'</b></td><td><button class="secondary" data-credit-statement="'+esc(x.c.id)+'">Estado de cuenta</button>'+(x.b<=0?'<button class="secondary" data-credit-remove="'+esc(x.c.id)+'">Quitar</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay clientes en Cuentas de Crédito.</p>';
+ box.innerHTML=rows.length?'<table><thead><tr><th>Cliente</th><th>Pedidos pendientes</th><th>Movimientos</th><th>Saldo total</th><th>Acciones</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.c.name)+'</b><br><small>RUC / CI: '+esc(x.c.document||'')+'</small></td><td>'+creditOrdersFor(x.c.id).filter(o=>o.total>paid(o)).length+'</td><td>'+creditMovementsFor(x.c.id).length+'</td><td><b>'+fmt(x.b)+'</b></td><td><button class="secondary" data-credit-move="'+esc(x.c.id)+'">Agregar movimiento</button> <button class="secondary" data-credit-edit="'+esc(x.c.id)+'">Editar cliente</button> <button class="secondary" data-credit-statement="'+esc(x.c.id)+'">Estado de cuenta</button>'+(x.b<=0?'<button class="secondary" data-credit-remove="'+esc(x.c.id)+'">Quitar</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay clientes en Cuentas de Crédito.</p>';
+ box.querySelectorAll('[data-credit-move]').forEach(b=>b.onclick=()=>addCreditMovement(b.dataset.creditMove));
+ box.querySelectorAll('[data-credit-edit]').forEach(b=>b.onclick=()=>{const c=customerById(b.dataset.creditEdit);if(!c)return;document.getElementById('customerId').value=c.id;document.getElementById('customerName').value=c.name;document.getElementById('customerDocument').value=c.document||'';document.getElementById('customerPhone').value=c.phone||'';document.getElementById('customerAddress').value=c.address||'';document.getElementById('saveCustomer').textContent='Guardar cambios';document.getElementById('customerName').scrollIntoView({behavior:'smooth',block:'center'});});
  box.querySelectorAll('[data-credit-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.creditStatement));
  box.querySelectorAll('[data-credit-remove]').forEach(b=>b.onclick=()=>{const c=customerById(b.dataset.creditRemove);if(c&&customerBalance(c.id)<=0){c.inCreditAccounts=false;saveCustomers();renderAll();}});
 }
