@@ -91,8 +91,15 @@ function temporaryItem(){
  cart.push({productId:'manual_'+crypto.randomUUID(),name:name.trim(),cat:'Otros',price,qty:1,note:'',temporary:true});renderCart();
 }
 function renderOrders(){
- $('orders').innerHTML=orders.map(o=>'<button class="orderbtn" data-order="'+esc(o.id)+'">Pedido #'+o.no+' · '+esc(o.table)+' · '+money(o.total)+'<br><small>'+esc(o.customer||'')+' · '+esc(o.status||'Pendiente')+'</small></button>').join('')||'<p class="muted">No hay pedidos activos.</p>';
+ $('orders').innerHTML=orders.map(o=>'<div class="cartitem"><button class="orderbtn" data-order="'+esc(o.id)+'">Pedido #'+o.no+' · '+esc(o.table)+' · '+money(o.total)+'<br><small>'+esc(o.customer||'')+' · '+esc(o.status||'Pendiente')+'</small></button><button class="danger" data-delete-order="'+esc(o.id)+'" style="width:100%">Eliminar pedido</button></div>').join('')||'<p class="muted">No hay pedidos activos.</p>';
  document.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>openOrder(b.dataset.order));
+ document.querySelectorAll('[data-delete-order]').forEach(b=>b.onclick=()=>deleteOrder(b.dataset.deleteOrder));
+}
+async function deleteOrder(id){
+ const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
+ if(!confirm('¿Eliminar el pedido #'+o.no+'? Esta acción no se puede deshacer.'))return;
+ try{await api('/api/orders/'+encodeURIComponent(id),'DELETE');if(editingId===id){cart=[];editingId=null;renderCart()}await refreshData();alert('Pedido eliminado.')}
+ catch(e){alert('No se pudo eliminar: '+e.message)}
 }
 function openOrder(id){
  const o=orders.find(x=>x.id===id);if(!o)return;
