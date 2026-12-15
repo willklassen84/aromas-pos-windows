@@ -484,4 +484,164 @@ resetForm = function(){
  // Restore edit button behavior after a new-order reset.
 const originalReset=resetForm;resetForm=function(){originalReset();document.getElementById('saveOrder').onclick=orderPlace};
 syncType();renderAll();renderCart();document.getElementById('dateFrom').value=new Date().toISOString().slice(0,10);document.getElementById('dateTo').value=new Date().toISOString().slice(0,10);setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleString('es-PY'),1000);
+
+// ===== CUSTOMER DATABASE, CREDIT ACCOUNTS AND FACTURA PRINTING =====
+let customers = JSON.parse(localStorage.getItem('aromas_customers') || '[]');
+function saveCustomers(){ localStorage.setItem('aromas_customers', JSON.stringify(customers)); }
+function customerById(id){ return customers.find(c => c.id === id); }
+function customerBalance(id){
+ return orders.filter(o => o.isCredit && o.customerId === id)
+  .reduce((sum,o) => sum + Math.max(0, Number(o.total||0) - paid(o)), 0);
+}
+function ensureCustomer(name){
+ const clean = String(name||'').trim();
+ if(!clean) return null;
+ let c = customers.find(x => String(x.name||'').trim().toLowerCase() === clean.toLowerCase());
+ if(!c){ c={id:uid(),name:clean,phone:'',document:'',address:'',created:new Date().toISOString()}; customers.push(c); saveCustomers(); }
+ return c;
+}
+function selectedCustomerForOrder(){
+ const id = document.getElementById('customerSelect').value;
+ if(id) return customerById(id) || null;
+ const name = document.getElementById('cliente').value.trim();
+ if(!name) return null;
+ return customers.find(c => c.name.toLowerCase() === name.toLowerCase()) || null;
+}
+function resolveCustomerForOrder(credit){
+ let c=selectedCustomerForOrder();
+ const name=document.getElementById('cliente').value.trim();
+ if(!c && (credit || name)) c=ensureCustomer(name);
+ return c;
+}
+function renderCustomerSelect(){
+ const sel=document.getElementById('customerSelect');
+ if(!sel)return;
+ const chosen=sel.value;
+ sel.innerHTML='<option value="">-- Cliente no registrado --</option>'+customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ if(customers.some(c=>c.id===chosen))sel.value=chosen;
+}
+function renderCustomers(){
+ const box=document.getElementById('customerTable');
+ if(!box)return;
+ box.innerHTML='<table><thead><tr><th>Cliente</th><th>RUC / CI</th><th>Teléfono</th><th>Saldo crédito</th><th></th></tr></thead><tbody>'+
+ customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||'')+'</small></td><td>'+esc(c.document||'')+'</td><td>'+esc(c.phone||'')+'</td><td>'+fmt(customerBalance(c.id))+'</td><td><button class="secondary" data-customer-edit="'+esc(c.id)+'">Editar</button> <button class="secondary" data-customer-statement="'+esc(c.id)+'">Estado</button> <button class="danger" data-customer-delete="'+esc(c.id)+'">×</button></td></tr>').join('')+'</tbody></table>' || '<p class="muted">No hay clientes registrados.</p>';
+ box.querySelectorAll('[data-customer-edit]').forEach(b=>b.onclick=()=>{
+  const c=customerById(b.dataset.customerEdit);if(!c)return;
+  document.getElementById('customerId').value=c.id;
+  document.getElementById('customerName').value=c.name;
+  document.getElementById('customerDocument').value=c.document||'';
+  document.getElementById('customerPhone').value=c.phone||'';
+  document.getElementById('customerAddress').value=c.address||'';
+  document.getElementById('saveCustomer').textContent='Guardar cambios';
+ });
+ box.querySelectorAll('[data-customer-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.customerStatement));
+ box.querySelectorAll('[data-customer-delete]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.customerDelete;
+  if(orders.some(o=>o.customerId===id))return alert('Este cliente tiene pedidos asociados. No se puede eliminar.');
+  if(confirm('¿Eliminar este cliente?')){customers=customers.filter(c=>c.id!==id);saveCustomers();renderAll();}
+ });
+}
+function creditOrdersFor(id){return orders.filter(o=>o.isCredit && o.customerId===id);}
+function printCustomerStatement(id){
+ const c=customerById(id);if(!c)return;
+ const list=creditOrdersFor(id).slice().sort((a,b)=>new Date(a.created)-new Date(b.created));
+ const w=window.open('','_blank','width=800,height=900');if(!w)return alert('Permita ventanas emergentes para imprimir.');
+ let rows=list.map(o=>'<tr><td>#'+o.no+'</td><td>'+new Date(o.created).toLocaleDateString('es-PY')+'</td><td>'+esc(o.table)+'</td><td>'+fmt(o.total)+'</td><td>'+fmt(paid(o))+'</td><td>'+fmt(Math.max(0,o.total-paid(o)))+'</td></tr>').join('');
+ const total=list.reduce((n,o)=>n+o.total,0),payments=list.reduce((n,o)=>n+paid(o),0);
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Estado de cuenta</title><style>body{font:14px Arial;margin:25px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #aaa;padding:8px;text-align:left}.right{text-align:right}.total{font-size:18px;font-weight:bold;text-align:right;margin-top:20px}@media print{button{display:none}}</style></head><body><h2>RESTAURANTE AROMA\\'S<br>ESTADO DE CUENTA</h2><p><b>Cliente:</b> '+esc(c.name)+'<br><b>RUC / CI:</b> '+esc(c.document||'')+'<br><b>Teléfono:</b> '+esc(c.phone||'')+'<br><b>Dirección:</b> '+esc(c.address||'')+'</p><table><thead><tr><th>Pedido</th><th>Fecha</th><th>Mesa</th><th>Total</th><th>Pagado</th><th>Saldo</th></tr></thead><tbody>'+rows+'</tbody></table><p class="total">Total crédito: '+fmt(total)+'<br>Total pagado: '+fmt(payments)+'<br>Saldo pendiente: '+fmt(total-payments)+'</p><p>Generado: '+new Date().toLocaleString('es-PY')+'</p></body></html>');
+ w.document.close();w.onload=()=>{w.focus();w.print();};
+}
+function printFactura(id){
+ const o=orders.find(x=>x.id===id);if(!o)return;
+ const c=customerById(o.customerId)||{};
+ const gross=Number(o.total||0),iva=Math.round(gross/11),base=gross-iva;
+ const date=new Date(o.created).toLocaleDateString('es-PY');
+ const copies=[1,2,3].map((n)=>'<div class="copy"><div class="date">'+date+'</div><div class="condition">'+(o.isCredit?'Crédito':'Contado')+'</div><div class="name">'+esc(c.name||o.customer||'')+'</div><div class="doc">'+esc(c.document||'')+'</div><div class="phone">'+esc(c.phone||'')+'</div><div class="address">'+esc(c.address||'')+'</div><div class="qty">1</div><div class="description">CONSUMICIONES</div><div class="unit">'+fmt(base)+'</div><div class="taxable">'+fmt(base)+'</div><div class="subtotal">'+fmt(base)+'</div><div class="payable">'+fmt(gross)+'</div><div class="iva">'+fmt(iva)+'</div></div>').join('');
+ const w=window.open('','_blank','width=900,height=1100');if(!w)return alert('Permita ventanas emergentes para imprimir.');
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Factura pedido #'+o.no+'</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;color:#111;font:10px Arial}.sheet{width:210mm;height:297mm;position:relative}.copy{position:relative;width:210mm;height:99mm;page-break-inside:avoid;overflow:hidden}.date,.condition,.name,.doc,.phone,.address,.qty,.description,.unit,.taxable,.subtotal,.payable,.iva{position:absolute;white-space:nowrap}.date{left:12mm;top:14.8mm}.condition{left:128mm;top:14.8mm}.name{left:18mm;top:24mm}.doc{left:122mm;top:24mm}.phone{left:171mm;top:24mm}.address{left:18mm;top:29.5mm}.qty{left:15mm;top:39mm}.description{left:36mm;top:39mm;font-weight:bold}.unit{left:122mm;top:39mm}.taxable{left:180mm;top:39mm}.subtotal{left:177mm;top:81mm;font-weight:bold}.payable{left:177mm;top:87mm;font-weight:bold}.iva{left:177mm;top:93mm;font-weight:bold}@media screen{body{background:#ddd}.sheet{background:white;margin:10px auto;box-shadow:0 0 8px #888}}</style></head><body><div class="sheet">'+copies+'</div></body></html>');
+ w.document.close();w.onload=()=>{w.focus();w.print();};
+}
+function addCustomerCreditPanel(){
+ const main=document.querySelector('main');
+ const tab=document.createElement('button');tab.dataset.tab='clientes';tab.textContent='Clientes / Créditos';document.querySelector('.tabs').appendChild(tab);
+ const section=document.createElement('section');section.id='clientes';section.className='hidden';
+ section.innerHTML='<div class="panel"><h2>Clientes</h2><input type="hidden" id="customerId"><div class="row"><div><label>Nombre / Razón social</label><input id="customerName" placeholder="Nombre del cliente"></div><div><label>RUC / CI</label><input id="customerDocument" placeholder="RUC o cédula"></div><div><label>Teléfono</label><input id="customerPhone" placeholder="Teléfono"></div></div><label>Dirección</label><input id="customerAddress" placeholder="Dirección del cliente"><div class="actions"><button id="saveCustomer">Guardar cliente</button><button class="secondary" id="clearCustomer">Limpiar</button></div><div id="customerTable"></div></div><div class="panel"><h2>Cuentas de crédito</h2><p class="muted">El saldo se calcula automáticamente con los pedidos marcados a crédito y todos sus pagos parciales.</p><div id="creditAccounts"></div></div>';
+ main.appendChild(section);
+ tab.onclick=()=>showTab('clientes');
+ document.getElementById('saveCustomer').onclick=()=>{
+  const id=document.getElementById('customerId').value,name=document.getElementById('customerName').value.trim();
+  if(!name)return alert('Ingrese el nombre del cliente.');
+  let c=id?customerById(id):null;
+  if(!c){c={id:uid(),created:new Date().toISOString()};customers.push(c);}
+  c.name=name;c.document=document.getElementById('customerDocument').value.trim();c.phone=document.getElementById('customerPhone').value.trim();c.address=document.getElementById('customerAddress').value.trim();
+  saveCustomers();clearCustomerForm();renderAll();
+ };
+ document.getElementById('clearCustomer').onclick=clearCustomerForm;
+}
+function clearCustomerForm(){['customerId','customerName','customerDocument','customerPhone','customerAddress'].forEach(id=>document.getElementById(id).value='');document.getElementById('saveCustomer').textContent='Guardar cliente';}
+function renderCreditAccounts(){
+ const box=document.getElementById('creditAccounts');if(!box)return;
+ const rows=customers.map(c=>({c,b:customerBalance(c.id)})).filter(x=>x.b>0).sort((a,b)=>b.b-a.b);
+ box.innerHTML=rows.length?'<table><thead><tr><th>Cliente</th><th>Pedidos pendientes</th><th>Saldo total</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.c.name)+'</td><td>'+creditOrdersFor(x.c.id).filter(o=>o.total>paid(o)).length+'</td><td><b>'+fmt(x.b)+'</b></td><td><button class="secondary" data-credit-statement="'+esc(x.c.id)+'">Estado de cuenta</button></td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay saldos de crédito pendientes.</p>';
+ box.querySelectorAll('[data-credit-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.creditStatement));
+}
+function setupCustomerFeatures(){
+ addCustomerCreditPanel();
+ const name=document.getElementById('cliente');
+ name.parentElement.insertAdjacentHTML('afterend','<div><label>Cliente guardado</label><select id="customerSelect"><option value="">-- Cliente no registrado --</option></select></div>');
+ document.getElementById('customerSelect').onchange=function(){const c=customerById(this.value);if(c)name.value=c.name;};
+ document.getElementById('payAmount').closest('.row').insertAdjacentHTML('afterend','<div class="row" style="margin-top:8px"><label style="display:flex;align-items:center;gap:8px"><input id="creditOrder" type="checkbox" style="width:auto"> Marcar este pedido a crédito</label></div>');
+ const oldOrderCard=orderCard;
+ orderCard=function(o){
+  let html=oldOrderCard(o);
+  html=html.replace('</select></div></div>','</select><button class="secondary" data-factura="'+esc(o.id)+'">Imprimir factura</button></div></div>');
+  return html;
+ };
+ const oldBind=bindOrderActions;
+ bindOrderActions=function(root){
+  oldBind(root);
+  root.querySelectorAll('[data-factura]').forEach(b=>b.onclick=()=>printFactura(b.dataset.factura));
+ };
+ const oldRenderAll=renderAll;
+ renderAll=function(){
+  oldRenderAll();renderCustomerSelect();renderCustomers();renderCreditAccounts();
+ };
+ const oldOrderPlace=orderPlace;
+ orderPlace=function(){
+  const credit=document.getElementById('creditOrder').checked;
+  const name=document.getElementById('cliente').value.trim();
+  if(credit&&!name)return alert('Para registrar un pedido a crédito, indique el nombre del cliente.');
+  const c=resolveCustomerForOrder(credit);
+  oldOrderPlace();
+  if(orders.length){
+   const o=orders[0];
+   if(o.created && Date.now()-new Date(o.created).getTime()<5000){
+    o.customerId=c?c.id:null;o.isCredit=credit;persist();renderAll();
+   }
+  }
+ };
+ const oldEdit=editOrder;
+ editOrder=function(id){
+  oldEdit(id);
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  document.getElementById('customerSelect').value=o.customerId||'';
+  document.getElementById('creditOrder').checked=!!o.isCredit;
+ };
+ const oldSave=saveEdit;
+ saveEdit=function(){
+  const id=editingId,o=orders.find(x=>x.id===id);
+  if(!o)return oldSave();
+  const credit=document.getElementById('creditOrder').checked;
+  const name=document.getElementById('cliente').value.trim();
+  if(credit&&!name)return alert('Para registrar un pedido a crédito, indique el nombre del cliente.');
+  const c=resolveCustomerForOrder(credit);
+  oldSave();
+  o.customerId=c?c.id:null;o.isCredit=credit;persist();renderAll();
+ };
+ document.getElementById('saveOrder').onclick=orderPlace;
+ renderCustomerSelect();
+}
+setupCustomerFeatures();
+renderAll();
+
 </script></body></html>
