@@ -148,6 +148,15 @@ function startNetworkServer(){
         return reply(res, 400, { ok: false, error: error.message });
       }
     }
+    if (req.method === 'DELETE' && /^\/api\/orders\/[^/]+$/.test(url.pathname)) {
+      try {
+        const id = decodeURIComponent(url.pathname.split('/')[3]);
+        const result = await forwardToRenderer('delete-order', { id });
+        return reply(res, 200, { ok: true, ...result });
+      } catch (error) {
+        return reply(res, 400, { ok: false, error: error.message });
+      }
+    }
     return reply(res, 404, { ok: false, error: 'Not found' });
   });
 
