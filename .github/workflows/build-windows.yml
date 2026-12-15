@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'android-app/**'
+      - '.github/workflows/build-android.yml'
 
 permissions:
   contents: read
