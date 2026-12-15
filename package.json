@@ -45,7 +45,8 @@
       {
         "provider": "github",
         "owner": "willklassen84",
-        "repo": "aromas-pos-windows"
+        "repo": "aromas-pos-windows",
+        "releaseType": "release"
       }
     ]
   },
