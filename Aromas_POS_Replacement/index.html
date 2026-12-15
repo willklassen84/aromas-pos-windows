@@ -647,7 +647,6 @@ const oldRestoreWithCustomers=document.getElementById('restore').onchange;
 document.getElementById('restore').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.products)||!Array.isArray(data.orders))throw new Error('invalid');if(!confirm('Esto reemplazará los datos actuales. ¿Continuar?')){event.target.value='';return;}products=data.products;orders=data.orders;exteriorTables=Array.isArray(data.exteriorTables)?data.exteriorTables:exteriorTables;customers=Array.isArray(data.customers)?data.customers:[];saveExteriorTables();saveCustomers();persist();renderAll();renderExteriorTables();refreshTableOptions();alert('Respaldo restaurado correctamente.');}catch(e){alert('Archivo de respaldo no válido.');}event.target.value='';};
 renderAll();
 
-<script>
 (function addUpdaterUI(){
  const box=document.querySelector('#datos .panel');
  if(!box || document.getElementById('checkUpdates'))return;
