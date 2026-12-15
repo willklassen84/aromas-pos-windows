@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Aroma's Pedidos</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101820;color:#eef3f6;font:16px Arial,sans-serif}header{background:#172b38;padding:16px;position:sticky;top:0;z-index:2}h1{font-size:21px;margin:0}small,.muted{color:#aab7c0}.wrap{padding:12px;max-width:760px;margin:auto}.panel{background:#1c2a34;border:1px solid #34444f;border-radius:12px;padding:13px;margin:12px 0}h2{font-size:18px;margin:0 0 10px}input,select,textarea{width:100%;padding:12px;margin:5px 0 9px;border:1px solid #53636e;border-radius:8px;background:#f7f9fa;color:#17232b;font-size:16px}textarea{min-height:65px}button{border:0;border-radius:9px;background:#286787;color:white;padding:12px;font-weight:bold;font-size:15px;margin:4px 2px;min-height:44px}.secondary{background:#43535e}.danger{background:#963d3d}.good{background:#26744d}.product{display:block;width:100%;text-align:left;background:#293d49;margin:5px 0}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.cartitem{border-bottom:1px solid #46545e;padding:9px 0}.cartitem button{min-width:45px}.status{padding:9px;border-radius:8px;background:#314451;margin-top:8px}.hide{display:none}.orderbtn{display:block;width:100%;text-align:left;background:#354955}.total{font-size:21px;font-weight:bold;padding:12px 0}
+*{box-sizing:border-box}body{margin:0;background:#101820;color:#eef3f6;font:16px Arial,sans-serif}header{background:#172b38;padding:16px;position:sticky;top:0;z-index:2}h1{font-size:21px;margin:0}small,.muted{color:#aab7c0}.wrap{padding:12px;max-width:760px;margin:auto}.panel{background:#1c2a34;border:1px solid #34444f;border-radius:12px;padding:13px;margin:12px 0}h2{font-size:18px;margin:0 0 10px}input,select,textarea{width:100%;padding:12px;margin:5px 0 9px;border:1px solid #53636e;border-radius:8px;background:#f7f9fa;color:#17232b;font-size:16px}textarea{min-height:65px}button{border:0;border-radius:9px;background:#286787;color:white;padding:12px;font-weight:bold;font-size:15px;margin:4px 2px;min-height:44px}.secondary{background:#43535e}.danger{background:#963d3d}.good{background:#26744d}.product{display:block;width:100%;text-align:left;background:#293d49;margin:5px 0}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.cartitem{border-bottom:1px solid #46545e;padding:9px 0}.cartitem button{min-width:45px}.status{padding:9px;border-radius:8px;background:#314451;margin-top:8px}.hide{display:none}.orderbtn{display:block;width:100%;text-align:left;background:#354955}.filter{background:#43535e;flex:1}.filter.active{background:#286787;outline:2px solid #79b9d8}.ordercard{border:1px solid #465965;border-radius:9px;padding:10px;margin:9px 0}.ordercard h3{margin:0 0 5px;font-size:16px}.orderactions{display:flex;gap:5px}.orderactions button{flex:1}.section-title{font-size:14px;color:#aab7c0;margin:12px 0 6px}.total{font-size:21px;font-weight:bold;padding:12px 0}
 </style></head><body>
 <header><h1>Restaurante Aroma's · Pedidos</h1><small>Conectado al POS de la computadora</small></header>
 <div class="wrap">
@@ -15,27 +15,38 @@
 <div id="status" class="status">Introduzca la dirección y el código que aparecen en la pestaña Dispositivos del POS.</div>
 </section>
 <div id="app" class="hide">
-<section class="panel"><h2>Tipo de pedido</h2>
+<section class="panel" id="ordersPanel">
+<h2>Gestión de pedidos</h2>
+<div class="row"><button class="filter active" data-order-filter="all">Pedidos existentes</button><button class="filter" data-order-filter="pending">Pendientes</button></div>
+<button id="newOrder" class="good" style="width:100%;margin-top:8px">+ Crear nuevo pedido</button>
+<button id="refresh" class="secondary" style="width:100%;margin-top:8px">Actualizar pedidos</button>
+<div id="orders"></div>
+</section>
+<section class="panel hide" id="newOrderPanel"><div class="row"><h2 id="cartTitle">Nuevo pedido</h2><button id="backOrders" class="secondary">Volver a pedidos</button></div>
+<h3>1. Datos del pedido</h3>
 <select id="type"><option>Interior</option><option>Exterior</option><option>Llevar</option></select>
 <select id="table"></select>
 <input id="customer" placeholder="Nombre / referencia del cliente">
 <textarea id="orderNote" placeholder="Observaciones generales"></textarea>
 </section>
-<section class="panel"><h2>Productos</h2>
+<section class="panel hide" id="productsPanel"><h3>2. Agregar productos</h3>
 <input id="search" placeholder="Buscar producto...">
 <select id="category"></select>
 <div id="products"></div>
 <button id="temporary" class="secondary" style="width:100%">+ Artículo temporal</button>
 </section>
-<section class="panel"><h2 id="cartTitle">Pedido actual</h2><div id="cart"></div><div class="total" id="total">TOTAL: Gs. 0</div>
+<section class="panel hide" id="cartPanel"><h3>3. Revisar pedido</h3><div id="cart"></div><div class="total" id="total">TOTAL: Gs. 0</div>
 <button id="send" class="good" style="width:100%">Enviar pedido a la computadora</button>
 <button id="clear" class="secondary" style="width:100%">Vaciar pedido</button></section>
-<section class="panel"><h2>Pedidos activos</h2><button id="refresh" class="secondary" style="width:100%">Actualizar pedidos</button><div id="orders"></div></section>
 
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
 let products=[],orders=[],tables={interior:[],exterior:[]},cart=[],editingId=null,connected=false;
+let orderFilter='all';
+function showOrderEditor(){ $('newOrderPanel').classList.remove('hide');$('productsPanel').classList.remove('hide');$('cartPanel').classList.remove('hide');$('ordersPanel').classList.add('hide');window.scrollTo({top:0,behavior:'smooth'}); }
+function showOrderList(){ $('newOrderPanel').classList.add('hide');$('productsPanel').classList.add('hide');$('cartPanel').classList.add('hide');$('ordersPanel').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'}); }
+function startNewOrder(){editingId=null;cart=[];$('type').value='Interior';$('customer').value='';$('orderNote').value='';renderTables();renderCart();$('cartTitle').textContent='Nuevo pedido';showOrderEditor();}
 const money=n=>'Gs. '+Number(n||0).toLocaleString('es-PY');
 function setStatus(t){$('status').textContent=t}
 function base(){return $('address').value.trim().replace(/\/$/,'')}
@@ -79,7 +90,7 @@ function addProduct(id){
 function renderCart(){
  $('cart').innerHTML=cart.map((x,i)=>'<div class="cartitem"><b>'+esc(x.name)+'</b> <small>'+money(x.price)+' c/u</small><div class="row"><button data-minus="'+i+'" class="secondary">−</button><b style="text-align:center">'+x.qty+'</b><button data-plus="'+i+'" class="secondary">+</button><button data-remove="'+i+'" class="danger">Quitar</button></div><input data-note="'+i+'" placeholder="Nota del producto" value="'+esc(x.note||'')+'"></div>').join('')||'<p class="muted">Seleccione productos para comenzar.</p>';
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);$('total').textContent='TOTAL: '+money(total);
- $('cartTitle').textContent=editingId?'Editar pedido':'Pedido actual';
+ $('cartTitle').textContent=editingId?'Editar pedido #'+(orders.find(o=>o.id===editingId)?.no||''):'Nuevo pedido';
  $('send').textContent=editingId?'Guardar cambios en el pedido':'Enviar pedido a la computadora';
  document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{const i=+b.dataset.minus;if(cart[i].qty<=1)cart.splice(i,1);else cart[i].qty--;renderCart()});
  document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{cart[+b.dataset.plus].qty++;renderCart()});
@@ -93,18 +104,23 @@ function temporaryItem(){
  cart.push({productId:'manual_'+crypto.randomUUID(),name:name.trim(),cat:'Otros',price,qty:1,note:'',temporary:true});renderCart();
 }
 function renderOrders(){
- $('orders').innerHTML=orders.map(o=>'<div class="cartitem"><button class="orderbtn" data-order="'+esc(o.id)+'">Pedido #'+o.no+' · '+esc(o.table)+' · '+money(o.total)+'<br><small>'+esc(o.customer||'')+' · '+esc(o.status||'Pendiente')+'</small></button><button class="danger" data-delete-order="'+esc(o.id)+'" style="width:100%">Eliminar pedido</button></div>').join('')||'<p class="muted">No hay pedidos activos.</p>';
+ const list=orders.filter(o=>orderFilter==='pending'?String(o.status||'Pendiente')==='Pendiente':true);
+ $('orders').innerHTML=list.map(o=>'<div class="ordercard"><h3>Pedido #'+esc(o.no)+' · '+esc(o.table)+' · '+money(o.total)+'</h3><small>'+esc(o.customer||'Sin nombre')+' · '+esc(o.status||'Pendiente')+'</small><div class="orderactions"><button data-order="'+esc(o.id)+'" class="good">Abrir pedido</button><button data-delete-order="'+esc(o.id)+'" class="danger">Eliminar</button></div></div>').join('')||'<p class="muted">No hay pedidos en esta sección.</p>';
  document.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>openOrder(b.dataset.order));
  document.querySelectorAll('[data-delete-order]').forEach(b=>b.onclick=()=>deleteOrder(b.dataset.deleteOrder));
+ document.querySelectorAll('[data-order-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.orderFilter===orderFilter);b.onclick=()=>{orderFilter=b.dataset.orderFilter;renderOrders()}});
 }
 async function deleteOrder(id){
  const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
- if(!confirm('¿Eliminar el pedido #'+o.no+'? Esta acción no se puede deshacer.'))return;
- try{await api('/api/orders/'+encodeURIComponent(id),'DELETE');if(editingId===id){cart=[];editingId=null;renderCart()}await refreshData();alert('Pedido eliminado.')}
+ const detail='Pedido #'+o.no+' · '+o.table+' · '+money(o.total);
+ if(!confirm('¿Está seguro de eliminar este pedido?\\n\\n'+detail+'\\n\\nEsta acción no se puede deshacer.'))return;
+ if(prompt('Para confirmar, escriba el número del pedido '+o.no+':')!==String(o.no))return;
+ try{await api('/api/orders/'+encodeURIComponent(id),'DELETE');if(editingId===id){cart=[];editingId=null;renderCart();showOrderList()}await refreshData();alert('Pedido eliminado.')}
  catch(e){alert('No se pudo eliminar: '+e.message)}
 }
 function openOrder(id){
  const o=orders.find(x=>x.id===id);if(!o)return;
+ showOrderEditor();
  editingId=id;cart=(o.items||[]).map(x=>({...x}));$('type').value=o.type||'Interior';renderTables();
  if(o.table){for(let i=0;i<$('table').options.length;i++)if($('table').options[i].value===o.table)$('table').selectedIndex=i;}
  $('customer').value=o.customer||'';$('orderNote').value=o.note||'';renderCart();window.scrollTo({top:0,behavior:'smooth'});
@@ -120,12 +136,13 @@ async function sendOrder(){
   const path=editingId?'/api/orders/'+encodeURIComponent(editingId)+'/update':'/api/orders';
   const result=await api(path,'POST',payload);
   alert(editingId?'Pedido actualizado en la computadora.':'Pedido recibido por la computadora. Número #'+(result.no||''));
-  cart=[];editingId=null;$('customer').value='';$('orderNote').value='';await refreshData();
+  cart=[];editingId=null;$('customer').value='';$('orderNote').value='';await refreshData();showOrderList();
  }catch(e){alert('No se pudo enviar el pedido: '+e.message)}
  finally{$('send').disabled=false}
 }
 $('connect').onclick=connect;$('refresh').onclick=()=>refreshData().catch(e=>setStatus(e.message));
-$('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').onclick=()=>{cart=[];editingId=null;renderCart()};
+$('newOrder').onclick=startNewOrder;$('backOrders').onclick=()=>{cart=[];editingId=null;renderCart();showOrderList()};
+$('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').onclick=()=>{cart=[];editingId=null;renderCart();showOrderList()};
 $('type').onchange=renderTables;$('category').onchange=renderProducts;$('search').oninput=renderProducts;
 $('address').value=localStorage.getItem('aromas_address')||'';$('token').value=localStorage.getItem('aromas_token')||'';
 if($('address').value&&$('token').value)connect();
