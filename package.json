@@ -1,19 +1,53 @@
 {
   "name": "aromas-pos",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Restaurante Aroma's local POS",
   "main": "main.js",
   "author": "Restaurante Aroma's",
   "license": "UNLICENSED",
-  "scripts": {"start": "electron .", "dist": "electron-builder --win nsis portable --publish never"},
-  "devDependencies": {"electron": "^33.2.1", "electron-builder": "^25.1.8"},
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-updater": "^6.6.2"
+  },
   "build": {
     "appId": "com.aromas.pos",
     "productName": "Aromas POS",
-    "directories": {"output": "dist"},
-    "files": ["main.js", "Aromas_POS_Replacement/index.html", "package.json"],
-    "win": {"target": ["nsis", "portable"], "artifactName": "Aromas-POS-${version}-${arch}.${ext}"},
-    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true},
-    "portable": {"artifactName": "Aromas-POS-Portable-${version}-${arch}.${ext}"}
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "Aromas_POS_Replacement/index.html",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "Aromas-POS-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "Aromas-POS-Portable-${version}-${arch}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "willklassen84",
+        "repo": "aromas-pos-windows"
+      }
+    ]
   }
 }
