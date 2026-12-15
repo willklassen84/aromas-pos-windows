@@ -6,6 +6,7 @@
 </style></head><body>
 <header><h1>Restaurante Aroma's · Pedidos</h1><small>Conectado al POS de la computadora</small></header>
 <div class="wrap">
+<section class="panel"><h2>Acerca de Aromas POS</h2><p class="muted" id="appVersion">Versión instalada: consultando...</p><button id="checkUpdates" class="secondary" style="width:100%">Buscar actualizaciones</button><button id="downloadUpdate" class="good hide" style="width:100%">Descargar actualización</button><div id="updateStatus" class="status">Puede comprobar si hay una versión nueva.</div></section>
 <section class="panel">
 <h2>Conexión con la computadora</h2>
 <input id="address" placeholder="Dirección del PC, ej. http://192.168.1.10:38741">
@@ -30,7 +31,7 @@
 <button id="send" class="good" style="width:100%">Enviar pedido a la computadora</button>
 <button id="clear" class="secondary" style="width:100%">Vaciar pedido</button></section>
 <section class="panel"><h2>Pedidos activos</h2><button id="refresh" class="secondary" style="width:100%">Actualizar pedidos</button><div id="orders"></div></section>
-<section class="panel"><h2>Acerca de Aromas POS</h2><p class="muted" id="appVersion">Versión instalada: consultando...</p><button id="checkUpdates" class="secondary" style="width:100%">Buscar actualizaciones</button><button id="downloadUpdate" class="good hide" style="width:100%">Descargar actualización</button><div id="updateStatus" class="status">Puede comprobar si hay una versión nueva.</div></section>
+
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -146,7 +147,7 @@ async function checkAppUpdates(){
   const androidReleases=releases.filter(r=>!r.draft&&!r.prerelease&&/^android-v/i.test(r.tag_name||'')).sort((a,b)=>compareVersions(b.tag_name,a.tag_name));
   if(!androidReleases.length){status.textContent='Todavía no hay una actualización Android publicada.';return;}
   const latest=androidReleases[0],latestVersion=String(latest.tag_name).replace(/^android-v/i,'');
-  const apk=(latest.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  const apk=(latest.assets||[]).find(a=>/[.]apk$/i.test(a.name));
   if(compareVersions(latestVersion,installedVersion)<=0){status.textContent='Está instalada la versión más reciente ('+installedVersion+').';return;}
   if(!apk){status.textContent='Hay una versión '+latestVersion+', pero el APK todavía no está adjunto a la publicación.';return;}
   latestApkUrl=apk.browser_download_url;
