@@ -806,6 +806,18 @@ if (window.aromasNetwork) {
         return;
       }
 
+      if (message.action === 'delete-order') {
+        const order = orders.find(o => o.id === String(p.id));
+        if (!order) throw new Error('No se encontró el pedido.');
+        if (paid(order) > 0) throw new Error('No se puede eliminar: el pedido ya tiene pagos registrados. Debe resolverse primero el movimiento de caja.');
+        orders = orders.filter(o => o.id !== order.id);
+        if (editingId === order.id) resetForm();
+        persist();
+        renderAll();
+        networkResult(message.requestId, true, { id: order.id, no: order.no });
+        return;
+      }
+
       if (message.action === 'update-order') {
         const order = orders.find(o => o.id === String(p.id));
         if (!order || order.status === 'Cerrado') throw new Error('No se encontró un pedido activo para modificar.');
