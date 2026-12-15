@@ -1,9 +1,9 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
-import java.util.Base64
 
 val signingBase64 = System.getenv("ANDROID_KEYSTORE_BASE64")
 val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
