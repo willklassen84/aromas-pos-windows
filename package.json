@@ -11,8 +11,7 @@
   },
   "devDependencies": {
     "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
-    "electron-updater": "^6.6.2"
+    "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "com.aromas.pos",
@@ -49,5 +48,8 @@
         "repo": "aromas-pos-windows"
       }
     ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   }
 }
