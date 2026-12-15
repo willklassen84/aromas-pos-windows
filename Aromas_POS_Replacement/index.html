@@ -511,7 +511,7 @@ function selectedCustomerForOrder(){
 function resolveCustomerForOrder(credit){
  let c=selectedCustomerForOrder();
  const name=document.getElementById('cliente').value.trim();
- if(!c && (credit || name)) c=ensureCustomer(name);
+ if(!c && credit) c=ensureCustomer(name);
  return c;
 }
 function renderCustomerSelect(){
@@ -647,4 +647,25 @@ const oldRestoreWithCustomers=document.getElementById('restore').onchange;
 document.getElementById('restore').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.products)||!Array.isArray(data.orders))throw new Error('invalid');if(!confirm('Esto reemplazará los datos actuales. ¿Continuar?')){event.target.value='';return;}products=data.products;orders=data.orders;exteriorTables=Array.isArray(data.exteriorTables)?data.exteriorTables:exteriorTables;customers=Array.isArray(data.customers)?data.customers:[];saveExteriorTables();saveCustomers();persist();renderAll();renderExteriorTables();refreshTableOptions();alert('Respaldo restaurado correctamente.');}catch(e){alert('Archivo de respaldo no válido.');}event.target.value='';};
 renderAll();
 
+<script>
+(function addUpdaterUI(){
+ const box=document.querySelector('#datos .panel');
+ if(!box || document.getElementById('checkUpdates'))return;
+ const wrap=document.createElement('div');wrap.className='panel';
+ wrap.innerHTML='<h3>Actualizaciones</h3><p class="muted">Compruebe si hay una versión nueva del sistema.</p><div class="actions"><button id="checkUpdates">Buscar actualizaciones</button><button id="downloadUpdate" class="good" style="display:none">Descargar actualización</button><button id="installUpdate" class="good" style="display:none">Instalar y reiniciar</button></div><p id="updateStatus" class="muted">Versión instalada: 1.1.0</p>';
+ box.appendChild(wrap);
+ const status=document.getElementById('updateStatus'),download=document.getElementById('downloadUpdate'),install=document.getElementById('installUpdate');
+ if(!window.aromasUpdates){status.textContent='El actualizador estará disponible en la versión instalada de Windows.';document.getElementById('checkUpdates').disabled=true;return;}
+ document.getElementById('checkUpdates').onclick=async()=>{status.textContent='Buscando actualizaciones...';download.style.display='none';install.style.display='none';try{await window.aromasUpdates.check();}catch(e){status.textContent='No se pudo buscar: '+e.message;}};
+ download.onclick=async()=>{status.textContent='Descargando actualización...';try{await window.aromasUpdates.download();}catch(e){status.textContent='Error al descargar: '+e.message;}};
+ install.onclick=()=>window.aromasUpdates.install();
+ window.aromasUpdates.onStatus(data=>{
+  if(data.status==='checking')status.textContent='Buscando actualizaciones...';
+  if(data.status==='available'){status.textContent='Nueva versión disponible: '+data.version;download.style.display='inline-block';}
+  if(data.status==='not-available')status.textContent='Ya tiene la última versión instalada.';
+  if(data.status==='downloading')status.textContent='Descargando... '+Math.round(data.percent||0)+'%';
+  if(data.status==='downloaded'){status.textContent='Actualización descargada. Puede instalarla y reiniciar.';install.style.display='inline-block';download.style.display='none';}
+  if(data.status==='error')status.textContent='Error de actualización: '+data.message;
+ });
+})();
 </script></body></html>
