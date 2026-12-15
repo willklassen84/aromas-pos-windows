@@ -535,7 +535,7 @@ function addCreditMovement(){
   direction=e==='aumenta'?'debit':'credit';
  }
  const raw=prompt('Importe en Gs.:');if(raw===null)return;
- const amount=Number(raw.replace(/\\./g,'').replace(/,/g,'.'));
+ const amount=Number(raw.replace(/\./g,'').replace(/,/g,'.'));
  if(!Number.isFinite(amount)||amount<=0)return alert('Importe inválido.');
  const description=prompt('Descripción del movimiento:');if(!description||!description.trim())return alert('Ingrese una descripción.');
  if(!Array.isArray(c.creditMovements))c.creditMovements=[];
