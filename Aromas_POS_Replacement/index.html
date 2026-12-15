@@ -855,7 +855,7 @@ if (window.aromasNetwork) {
     if (!info) return;
     networkInfo.textContent = info.running
       ? 'Servicio activo. El PC está listo para recibir pedidos.'
-      : 'El servicio de red no está disponible. Reinicie Aroma\\'s POS.';
+      : "El servicio de red no está disponible. Reinicie Aroma's POS.";
     document.getElementById('networkAddresses').textContent =
       (info.addresses || []).length ? info.addresses.map(ip => 'http://' + ip + ':' + info.port).join(' · ') : 'No se detectó una conexión Wi-Fi o Ethernet.';
     document.getElementById('networkToken').value = info.token || '';
