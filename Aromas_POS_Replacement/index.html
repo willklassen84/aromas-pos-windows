@@ -735,6 +735,8 @@ renderAll();
 // ===== ANDROID LOCAL NETWORK BRIDGE =====
 if (window.aromasNetwork) {
   const originalPersistForNetwork = persist;
+  const originalSaveExteriorTablesForNetwork = saveExteriorTables;
+  saveExteriorTables = function() { originalSaveExteriorTablesForNetwork(); publishNetworkState(); };
   persist = function() {
     originalPersistForNetwork();
     window.aromasNetwork.publishState({
