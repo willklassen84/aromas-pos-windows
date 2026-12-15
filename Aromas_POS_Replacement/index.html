@@ -33,7 +33,59 @@ function paid(o){return (o.payments||[]).reduce((s,p)=>s+Number(p.amount),0)}fun
 function bindOrderActions(root){root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editOrder(b.dataset.edit));root.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>addPayment(b.dataset.pay));root.querySelectorAll('[data-kitchen]').forEach(b=>b.onclick=()=>printTicket(b.dataset.kitchen,true));root.querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>printTicket(b.dataset.bill,false));root.querySelectorAll('[data-status]').forEach(s=>s.onchange=()=>{let o=orders.find(x=>x.id===s.dataset.status);o.status=s.value;o.updated=new Date().toISOString();persist();renderAll()})}
 function editOrder(id){let o=orders.find(x=>x.id===id);if(!o)return;editingId=id;cart=o.items.map(x=>({...x}));document.getElementById('tipo').value=o.type;syncType();if(o.type!=='Llevar')document.getElementById('mesa').value=o.table;document.getElementById('cliente').value=o.customer||'';document.getElementById('orderNote').value=o.note||'';document.getElementById('payAmount').value='';document.getElementById('cartTitle').textContent='Editar pedido #'+o.no;document.getElementById('saveOrder').textContent='Guardar cambios';document.getElementById('editHint').textContent='Los pagos ya registrados se conservan. El saldo se recalcula con el nuevo total.';showTab('venta');renderCart();document.getElementById('saveOrder').onclick=saveEdit;}
 function saveEdit(){let o=orders.find(x=>x.id===editingId);if(!o||!cart.length)return alert('El pedido debe tener productos.');let oldItems=o.items.map(x=>({...x}));let oldMap=new Map();oldItems.filter(x=>!isDrink(x)).forEach(x=>{let k=x.productId+'|'+(x.note||'');oldMap.set(k,(oldMap.get(k)||0)+x.qty)});o.type=document.getElementById('tipo').value;o.table=o.type==='Llevar'?'Para llevar':document.getElementById('mesa').value;o.customer=document.getElementById('cliente').value.trim();o.items=cart.map(x=>({...x}));o.total=total();o.note=document.getElementById('orderNote').value;o.updated=new Date().toISOString();let delta=[];let newMap=new Map();o.items.filter(x=>!isDrink(x)).forEach(x=>{let k=x.productId+'|'+(x.note||'');newMap.set(k,(newMap.get(k)||0)+x.qty)});for(let x of o.items.filter(x=>!isDrink(x))){let k=x.productId+'|'+(x.note||''),already=delta.filter(d=>(d.productId+'|'+(d.note||''))===k).reduce((n,d)=>n+d.qty,0),extra=Math.max(0,(newMap.get(k)||0)-(oldMap.get(k)||0)-already);if(extra>0)delta.push({...x,qty:extra})}if(delta.length)printTicket(o.id,true,true,delta);persist();resetForm();renderAll();alert('Pedido actualizado. Los pagos anteriores siguen registrados.');}
-function addPayment(id){let o=orders.find(x=>x.id===id),bal=o.total-paid(o);if(bal<=0)return alert('Este pedido ya está pagado.');let amt=Number(prompt('Saldo pendiente: '+fmt(bal)+'\nImporte del pago:'));if(!amt)return;if(amt<0||amt>bal)return alert('Importe inválido.');let method=prompt('Medio: escriba Efectivo, Transferencia o Tarjeta','Efectivo');if(!['Efectivo','Transferencia','Tarjeta'].includes(method))return alert('Medio de pago no válido.');o.payments.push({id:uid(),amount:amt,method,date:new Date().toISOString()});o.updated=new Date().toISOString();persist();renderAll()}
+function addPayment(id){
+    let o=orders.find(x=>x.id===id);
+    if(!o)return;
+
+    let bal=o.total-paid(o);
+    if(bal<=0)return alert('Este pedido ya está pagado.');
+
+    let modal=document.createElement('div');
+    modal.style.cssText='position:fixed;inset:0;background:#000b;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
+
+    modal.innerHTML=`
+        <div style="background:#222;color:white;padding:22px;border-radius:12px;width:100%;max-width:380px">
+            <h2>Registrar pago</h2>
+            <label>Importe en Gs.</label>
+            <input id="paymentAmount" type="number" min="1" max="${bal}" value="${bal}" style="width:100%;box-sizing:border-box;padding:12px;font-size:18px">
+            <label>Medio de pago</label>
+            <select id="paymentMethod" style="width:100%;padding:12px;font-size:16px">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Transferencia">Transferencia</option>
+                <option value="Tarjeta">Tarjeta</option>
+            </select>
+            <div style="display:flex;gap:10px;margin-top:20px">
+                <button id="confirmPayment" class="good" style="flex:1">Confirmar pago</button>
+                <button id="cancelPayment" class="secondary" style="flex:1">Cancelar</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    modal.querySelector('#cancelPayment').onclick=()=>modal.remove();
+
+    modal.querySelector('#confirmPayment').onclick=()=>{
+        let amount=Number(modal.querySelector('#paymentAmount').value);
+        let method=modal.querySelector('#paymentMethod').value;
+
+        if(!Number.isFinite(amount)||amount<=0||amount>bal){
+            return alert('Importe inválido.');
+        }
+
+        o.payments.push({
+            id:uid(),
+            amount:amount,
+            method:method,
+            date:new Date().toISOString()
+        });
+
+        o.updated=new Date().toISOString();
+        persist();
+        modal.remove();
+        renderAll();
+    };
+}
 function isDrink(x){return drinkCats.includes(x.cat)}function printTicket(id,kitchen,auto=false,overrideItems=null){let o=orders.find(x=>x.id===id);if(!o)return;let items=overrideItems||(kitchen?o.items.filter(x=>!isDrink(x)):o.items);if(kitchen&&!items.length)return alert('Este pedido no contiene comida para cocina.');let w=window.open('','_blank','width=420,height=700');if(!w)return alert('Permita ventanas emergentes para imprimir.');let body=items.map(x=>`<tr><td>${x.qty} × ${esc(x.name)}${x.note?'<br><small>'+esc(x.note)+'</small>':''}</td>${kitchen?'':'<td style="text-align:right">'+fmt(x.qty*x.price)+'</td>'}</tr>`).join('');w.document.write(`<!doctype html><html><head><title>${kitchen?'Cocina':'Cuenta'} #${o.no}</title><style>body{font:17px Arial;width:72mm;margin:4mm auto;color:#000}h2,p{text-align:center;margin:5px 0}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dashed #999}.big{font-size:22px;font-weight:bold}.muted{font-size:13px}</style></head><body><h2>RESTAURANTE AROMA'S</h2><p>${kitchen?'COMANDA DE COCINA':'CUENTA DEL CLIENTE'}</p><p>Pedido #${o.no} · ${esc(o.table)}</p><p>${esc(o.customer||'')} · ${new Date().toLocaleString('es-PY')}</p><hr><table>${body}</table>${kitchen?`<p>OBS: ${esc(o.note||'')}</p>`:`<p class="big">TOTAL ${fmt(o.total)}</p><p>Pagado ${fmt(paid(o))}</p><p>Saldo ${fmt(o.total-paid(o))}</p><p class="muted">Pagos: ${(o.payments||[]).map(p=>`${p.method} ${fmt(p.amount)}`).join(' · ')||'Sin pagos'}</p>`}<p>¡Buen provecho!</p><script>window.onload=()=>{window.print();window.onafterprint=()=>window.close()}<\/script></body></html>`);w.document.close()}
 function renderOrders(){let active=orders.filter(o=>o.status!=='Cerrado');document.getElementById('activeOrders').innerHTML=active.map(orderCard).join('')||'<p class="muted">No hay pedidos activos.</p>';bindOrderActions(document.getElementById('activeOrders'));let q=document.getElementById('historySearch').value.toLowerCase(),f=document.getElementById('historyFilter').value;let hist=orders.filter(o=>(f==='all'||o.status===f)&&(`${o.no} ${o.table} ${o.customer}`).toLowerCase().includes(q));document.getElementById('historyOrders').innerHTML=hist.map(orderCard).join('')||'<p class="muted">No hay resultados.</p>';bindOrderActions(document.getElementById('historyOrders'))}
 function renderProductAdmin(){let q=document.getElementById('productSearch').value.toLowerCase();document.getElementById('productTable').innerHTML='<table><thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Disponible</th><th></th></tr></thead><tbody>'+products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`<tr><td><input data-pname="${p.id}" value="${esc(p.name)}"></td><td><input data-pcat="${p.id}" value="${esc(p.cat)}"></td><td><input type="number" data-pprice="${p.id}" value="${p.price}" style="max-width:120px"></td><td><input type="checkbox" data-pavail="${p.id}" ${p.available?'checked':''} style="width:auto"></td><td><button class="secondary" data-psave="${p.id}">Guardar</button> <button class="danger" data-pdel="${p.id}">×</button></td></tr>`).join('')+'</tbody></table>';document.querySelectorAll('[data-psave]').forEach(b=>b.onclick=()=>{let p=products.find(x=>x.id===b.dataset.psave);p.name=document.querySelector(`[data-pname="${p.id}"]`).value;p.cat=document.querySelector(`[data-pcat="${p.id}"]`).value;p.price=Number(document.querySelector(`[data-pprice="${p.id}"]`).value);p.available=document.querySelector(`[data-pavail="${p.id}"]`).checked;persist();renderAll()});document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{if(confirm('¿Eliminar este producto?')){products=products.filter(p=>p.id!==b.dataset.pdel);persist();renderAll()}})}
