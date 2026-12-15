@@ -75,6 +75,17 @@ function addPayment(id){
             return alert('Importe inválido.');
         }
 
+        const remaining = Math.max(0, bal - amount);
+        let linkedCustomer = o.customerId ? customerById(o.customerId) : null;
+        if (remaining > 0 && !linkedCustomer) {
+            const enteredName = prompt('Ingrese el nombre del cliente para registrar el saldo pendiente en Cuentas de Crédito:');
+            if (!enteredName || !enteredName.trim()) return alert('Debe indicar el nombre del cliente para registrar el saldo pendiente.');
+            linkedCustomer = ensureCustomer(enteredName.trim());
+            if (!linkedCustomer) return;
+            o.customerId = linkedCustomer.id;
+        }
+        if (remaining > 0) o.isCredit = true;
+
         o.payments.push({
             id:uid(),
             amount:amount,
@@ -537,7 +548,7 @@ function renderCustomers(){
  const box=document.getElementById('customerTable');
  if(!box)return;
  box.innerHTML='<table><thead><tr><th>Cliente</th><th>RUC / CI</th><th>Teléfono</th><th>Saldo crédito</th><th></th></tr></thead><tbody>'+
- customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||'')+'</small></td><td>'+esc(c.document||'')+'</td><td>'+esc(c.phone||'')+'</td><td>'+fmt(customerBalance(c.id))+'</td><td><button class="secondary" data-customer-edit="'+esc(c.id)+'">Editar</button> <button class="secondary" data-customer-statement="'+esc(c.id)+'">Estado</button> <button class="secondary" data-customer-history="'+esc(c.id)+'">Historial</button> <button class="danger" data-customer-delete="'+esc(c.id)+'">×</button></td></tr>').join('')+'</tbody></table>' || '<p class="muted">No hay clientes registrados.</p>';
+ customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||'')+'</small></td><td>'+esc(c.document||'')+'</td><td>'+esc(c.phone||'')+'</td><td>'+fmt(customerBalance(c.id))+'</td><td><button class="secondary" data-customer-edit="'+esc(c.id)+'">Editar</button> <button class="secondary" data-customer-statement="'+esc(c.id)+'">Estado</button> <button class="secondary" data-customer-history="'+esc(c.id)+'">Historial</button> '+(c.inCreditAccounts?'<button class="secondary" data-credit-enroll="'+esc(c.id)+'">En créditos ✓</button>':'<button class="secondary" data-credit-enroll="'+esc(c.id)+'">Agregar a créditos</button>')+' <button class="danger" data-customer-delete="'+esc(c.id)+'">×</button></td></tr>').join('')+'</tbody></table>' || '<p class="muted">No hay clientes registrados.</p>';
  box.querySelectorAll('[data-customer-edit]').forEach(b=>b.onclick=()=>{
   const c=customerById(b.dataset.customerEdit);if(!c)return;
   document.getElementById('customerId').value=c.id;
@@ -547,6 +558,7 @@ function renderCustomers(){
   document.getElementById('customerAddress').value=c.address||'';
   document.getElementById('saveCustomer').textContent='Guardar cambios';
  });
+ box.querySelectorAll('[data-credit-enroll]').forEach(b=>b.onclick=()=>{const c=customerById(b.dataset.creditEnroll);if(!c)return;c.inCreditAccounts=!c.inCreditAccounts;saveCustomers();renderAll();});
  box.querySelectorAll('[data-customer-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.customerStatement));
  box.querySelectorAll('[data-customer-history]').forEach(b=>b.onclick=()=>printCustomerHistory(b.dataset.customerHistory));
  box.querySelectorAll('[data-customer-delete]').forEach(b=>b.onclick=()=>{
@@ -673,9 +685,10 @@ function addCustomerCreditPanel(){
 function clearCustomerForm(){['customerId','customerName','customerDocument','customerPhone','customerAddress'].forEach(id=>document.getElementById(id).value='');document.getElementById('saveCustomer').textContent='Guardar cliente';}
 function renderCreditAccounts(){
  const box=document.getElementById('creditAccounts');if(!box)return;
- const rows=customers.map(c=>({c,b:customerBalance(c.id)})).filter(x=>x.b>0).sort((a,b)=>b.b-a.b);
- box.innerHTML=rows.length?'<table><thead><tr><th>Cliente</th><th>Pedidos pendientes</th><th>Saldo total</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.c.name)+'</td><td>'+creditOrdersFor(x.c.id).filter(o=>o.total>paid(o)).length+'</td><td><b>'+fmt(x.b)+'</b></td><td><button class="secondary" data-credit-statement="'+esc(x.c.id)+'">Estado de cuenta</button></td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay saldos de crédito pendientes.</p>';
+ const rows=customers.map(c=>({c,b:customerBalance(c.id)})).filter(x=>x.b>0||x.c.inCreditAccounts).sort((a,b)=>b.b-a.b||a.c.name.localeCompare(b.c.name));
+ box.innerHTML=rows.length?'<table><thead><tr><th>Cliente</th><th>Pedidos pendientes</th><th>Saldo total</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.c.name)+'</td><td>'+creditOrdersFor(x.c.id).filter(o=>o.total>paid(o)).length+'</td><td><b>'+fmt(x.b)+'</b></td><td><button class="secondary" data-credit-statement="'+esc(x.c.id)+'">Estado de cuenta</button>'+(x.b<=0?'<button class="secondary" data-credit-remove="'+esc(x.c.id)+'">Quitar</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay clientes en Cuentas de Crédito.</p>';
  box.querySelectorAll('[data-credit-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.creditStatement));
+ box.querySelectorAll('[data-credit-remove]').forEach(b=>b.onclick=()=>{const c=customerById(b.dataset.creditRemove);if(c&&customerBalance(c.id)<=0){c.inCreditAccounts=false;saveCustomers();renderAll();}});
 }
 function setupCustomerFeatures(){
  addCustomerCreditPanel();
