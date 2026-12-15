@@ -486,6 +486,16 @@ const originalReset=resetForm;resetForm=function(){originalReset();document.getE
 syncType();renderAll();renderCart();document.getElementById('dateFrom').value=new Date().toISOString().slice(0,10);document.getElementById('dateTo').value=new Date().toISOString().slice(0,10);setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleString('es-PY'),1000);
 
 // ===== CUSTOMER DATABASE, CREDIT ACCOUNTS AND FACTURA PRINTING =====
+
+function printCustomerHistory(id){
+ const c=customerById(id);if(!c)return;
+ const list=orders.filter(o=>o.customerId===id || (!o.customerId && String(o.customer||'').toLowerCase()===c.name.toLowerCase())).slice().sort((a,b)=>new Date(a.created)-new Date(b.created));
+ const w=window.open('','_blank','width=800,height=900');if(!w)return alert('Permita ventanas emergentes para imprimir.');
+ const rows=list.map(o=>'<tr><td>#'+o.no+'</td><td>'+new Date(o.created).toLocaleDateString('es-PY')+'</td><td>'+esc(o.table)+'</td><td>'+fmt(o.total)+'</td><td>'+fmt(paid(o))+'</td><td>'+fmt(Math.max(0,o.total-paid(o)))+'</td><td>'+(o.isCredit?'Crédito':'Contado')+'</td></tr>').join('');
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Historial de cliente</title><style>body{font:14px Arial;margin:25px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #aaa;padding:7px;text-align:left}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:20px}</style></head><body><h2>RESTAURANTE AROMA\'S<br>HISTORIAL DEL CLIENTE</h2><p><b>Cliente:</b> '+esc(c.name)+'<br><b>RUC / CI:</b> '+esc(c.document||'')+'<br><b>Teléfono:</b> '+esc(c.phone||'')+'</p><table><thead><tr><th>Pedido</th><th>Fecha</th><th>Mesa</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Tipo</th></tr></thead><tbody>'+rows+'</tbody></table><p class="total">Pedidos registrados: '+list.length+'<br>Saldo crédito pendiente: '+fmt(customerBalance(id))+'</p></body></html>');
+ w.document.close();w.onload=()=>{w.focus();w.print();};
+}
+
 let customers = JSON.parse(localStorage.getItem('aromas_customers') || '[]');
 function saveCustomers(){ localStorage.setItem('aromas_customers', JSON.stringify(customers)); }
 function customerById(id){ return customers.find(c => c.id === id); }
@@ -525,7 +535,7 @@ function renderCustomers(){
  const box=document.getElementById('customerTable');
  if(!box)return;
  box.innerHTML='<table><thead><tr><th>Cliente</th><th>RUC / CI</th><th>Teléfono</th><th>Saldo crédito</th><th></th></tr></thead><tbody>'+
- customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||'')+'</small></td><td>'+esc(c.document||'')+'</td><td>'+esc(c.phone||'')+'</td><td>'+fmt(customerBalance(c.id))+'</td><td><button class="secondary" data-customer-edit="'+esc(c.id)+'">Editar</button> <button class="secondary" data-customer-statement="'+esc(c.id)+'">Estado</button> <button class="danger" data-customer-delete="'+esc(c.id)+'">×</button></td></tr>').join('')+'</tbody></table>' || '<p class="muted">No hay clientes registrados.</p>';
+ customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>'<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||'')+'</small></td><td>'+esc(c.document||'')+'</td><td>'+esc(c.phone||'')+'</td><td>'+fmt(customerBalance(c.id))+'</td><td><button class="secondary" data-customer-edit="'+esc(c.id)+'">Editar</button> <button class="secondary" data-customer-statement="'+esc(c.id)+'">Estado</button> <button class="secondary" data-customer-history="'+esc(c.id)+'">Historial</button> <button class="danger" data-customer-delete="'+esc(c.id)+'">×</button></td></tr>').join('')+'</tbody></table>' || '<p class="muted">No hay clientes registrados.</p>';
  box.querySelectorAll('[data-customer-edit]').forEach(b=>b.onclick=()=>{
   const c=customerById(b.dataset.customerEdit);if(!c)return;
   document.getElementById('customerId').value=c.id;
@@ -536,6 +546,7 @@ function renderCustomers(){
   document.getElementById('saveCustomer').textContent='Guardar cambios';
  });
  box.querySelectorAll('[data-customer-statement]').forEach(b=>b.onclick=()=>printCustomerStatement(b.dataset.customerStatement));
+ box.querySelectorAll('[data-customer-history]').forEach(b=>b.onclick=()=>printCustomerHistory(b.dataset.customerHistory));
  box.querySelectorAll('[data-customer-delete]').forEach(b=>b.onclick=()=>{
   const id=b.dataset.customerDelete;
   if(orders.some(o=>o.customerId===id))return alert('Este cliente tiene pedidos asociados. No se puede eliminar.');
@@ -595,7 +606,7 @@ function setupCustomerFeatures(){
  const oldOrderCard=orderCard;
  orderCard=function(o){
   let html=oldOrderCard(o);
-  html=html.replace('</select></div></div>','</select><button class="secondary" data-factura="'+esc(o.id)+'">Imprimir factura</button></div></div>');
+  html=html.replace('</select></div></div>','</select>'+(o.isCredit?'<span class="pill">CRÉDITO</span>':'')+'<button class="secondary" data-factura="'+esc(o.id)+'">Imprimir factura</button></div></div>');
   return html;
  };
  const oldBind=bindOrderActions;
