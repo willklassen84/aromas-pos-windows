@@ -9,3 +9,18 @@ contextBridge.exposeInMainWorld('aromasUpdates', {
     return () => ipcRenderer.removeListener('aromas-update-status', listener);
   }
 });
+contextBridge.exposeInMainWorld('aromasNetwork', {
+  getInfo: () => ipcRenderer.invoke('aromas-network:info'),
+  publishState: (state) => ipcRenderer.send('aromas-network:state', state),
+  onInfo: (callback) => {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('aromas-network:info', listener);
+    return () => ipcRenderer.removeListener('aromas-network:info', listener);
+  },
+  onIncoming: (callback) => {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('aromas-network:incoming', listener);
+    return () => ipcRenderer.removeListener('aromas-network:incoming', listener);
+  },
+  sendResult: (result) => ipcRenderer.send('aromas-network:result', result)
+});
