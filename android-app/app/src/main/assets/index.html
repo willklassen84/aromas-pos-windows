@@ -87,7 +87,7 @@ function renderCart(){
 function temporaryItem(){
  const name=prompt('Descripción del artículo temporal:');if(name===null)return;
  const priceText=prompt('Precio en guaraníes:');if(priceText===null)return;
- const price=Number(priceText.replace(/[^0-9.]/g,''));if(!name.trim()||!Number.isFinite(price)||price<=0){alert('Ingrese descripción y precio válidos.');return}
+ const price=Number(priceText.replace(/[^0-9]/g,''));if(!name.trim()||!Number.isFinite(price)||price<=0){alert('Ingrese descripción y precio válidos.');return}
  cart.push({productId:'manual_'+crypto.randomUUID(),name:name.trim(),cat:'Otros',price,qty:1,note:'',temporary:true});renderCart();
 }
 function renderOrders(){
