@@ -1,6 +1,6 @@
 {
   "name": "aromas-pos",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "Restaurante Aroma's local POS",
   "main": "main.js",
   "author": "Restaurante Aroma's",
