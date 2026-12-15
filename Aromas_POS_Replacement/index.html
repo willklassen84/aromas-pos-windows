@@ -799,7 +799,7 @@ if (window.aromasNetwork) {
         orders.unshift(order);
         persist();
         renderAll();
-        setTimeout(() => printTicket(order.id, true, true), 300);
+        if (order.items.some(x => !isDrink(x))) setTimeout(() => printTicket(order.id, true, true), 300);
         networkResult(message.requestId, true, { id: order.id, no: order.no });
         return;
       }
@@ -807,6 +807,7 @@ if (window.aromasNetwork) {
       if (message.action === 'update-order') {
         const order = orders.find(o => o.id === String(p.id));
         if (!order || order.status === 'Cerrado') throw new Error('No se encontró un pedido activo para modificar.');
+        if (p.type && !['Interior','Exterior','Llevar'].includes(p.type)) throw new Error('Tipo de pedido inválido.');
         if (!Array.isArray(p.items) || !p.items.length) throw new Error('El pedido debe contener productos.');
         const cleanItems = p.items.map(x => ({
           productId: String(x.productId || (x.temporary ? 'manual_' + uid() : 'android_' + uid())),
@@ -838,6 +839,8 @@ if (window.aromasNetwork) {
         });
         order.items = cleanItems;
         order.total = cleanItems.reduce((sum, x) => sum + x.price * x.qty, 0);
+        if (p.type) { order.type = p.type; order.table = p.type === 'Llevar' ? 'Para llevar' : String(p.table || order.table); }
+        if (p.customer !== undefined) order.customer = String(p.customer || '').trim();
         order.note = String(p.note || '');
         order.updated = new Date().toISOString();
         persist();
