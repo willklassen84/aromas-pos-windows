@@ -502,8 +502,9 @@ function ensureCustomer(name){
 }
 function selectedCustomerForOrder(){
  const id = document.getElementById('customerSelect').value;
- if(id) return customerById(id) || null;
  const name = document.getElementById('cliente').value.trim();
+ if(id){const selected=customerById(id);if(selected && selected.name.toLowerCase()===name.toLowerCase())return selected;}
+
  if(!name) return null;
  return customers.find(c => c.name.toLowerCase() === name.toLowerCase()) || null;
 }
@@ -608,17 +609,13 @@ function setupCustomerFeatures(){
  };
  const oldOrderPlace=orderPlace;
  orderPlace=function(){
+  const before=orders.length;
   const credit=document.getElementById('creditOrder').checked;
   const name=document.getElementById('cliente').value.trim();
   if(credit&&!name)return alert('Para registrar un pedido a crédito, indique el nombre del cliente.');
   const c=resolveCustomerForOrder(credit);
   oldOrderPlace();
-  if(orders.length){
-   const o=orders[0];
-   if(o.created && Date.now()-new Date(o.created).getTime()<5000){
-    o.customerId=c?c.id:null;o.isCredit=credit;persist();renderAll();
-   }
-  }
+  if(orders.length>before){const o=orders[0];o.customerId=c?c.id:null;o.isCredit=credit;persist();renderAll();}
  };
  const oldEdit=editOrder;
  editOrder=function(id){
@@ -642,6 +639,12 @@ function setupCustomerFeatures(){
  renderCustomerSelect();
 }
 setupCustomerFeatures();
+const resetFormWithCustomers=resetForm;
+resetForm=function(){resetFormWithCustomers();document.getElementById('creditOrder').checked=false;document.getElementById('customerSelect').value='';};
+const oldBackupWithCustomers=document.getElementById('backup').onclick;
+document.getElementById('backup').onclick=()=>download('aromas-respaldo-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({products,orders,exteriorTables,customers,version:4},null,2),'application/json');
+const oldRestoreWithCustomers=document.getElementById('restore').onchange;
+document.getElementById('restore').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.products)||!Array.isArray(data.orders))throw new Error('invalid');if(!confirm('Esto reemplazará los datos actuales. ¿Continuar?')){event.target.value='';return;}products=data.products;orders=data.orders;exteriorTables=Array.isArray(data.exteriorTables)?data.exteriorTables:exteriorTables;customers=Array.isArray(data.customers)?data.customers:[];saveExteriorTables();saveCustomers();persist();renderAll();renderExteriorTables();refreshTableOptions();alert('Respaldo restaurado correctamente.');}catch(e){alert('Archivo de respaldo no válido.');}event.target.value='';};
 renderAll();
 
 </script></body></html>
