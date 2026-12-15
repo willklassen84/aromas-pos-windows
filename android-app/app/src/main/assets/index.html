@@ -30,6 +30,7 @@
 <button id="send" class="good" style="width:100%">Enviar pedido a la computadora</button>
 <button id="clear" class="secondary" style="width:100%">Vaciar pedido</button></section>
 <section class="panel"><h2>Pedidos activos</h2><button id="refresh" class="secondary" style="width:100%">Actualizar pedidos</button><div id="orders"></div></section>
+<section class="panel"><h2>Acerca de Aromas POS</h2><p class="muted" id="appVersion">Versión instalada: consultando...</p><button id="checkUpdates" class="secondary" style="width:100%">Buscar actualizaciones</button><button id="downloadUpdate" class="good hide" style="width:100%">Descargar actualización</button><div id="updateStatus" class="status">Puede comprobar si hay una versión nueva.</div></section>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -127,4 +128,42 @@ $('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').oncl
 $('type').onchange=renderTables;$('category').onchange=renderProducts;$('search').oninput=renderProducts;
 $('address').value=localStorage.getItem('aromas_address')||'';$('token').value=localStorage.getItem('aromas_token')||'';
 if($('address').value&&$('token').value)connect();
+
+let installedVersion='1.1.0',latestApkUrl='';
+function versionParts(v){return String(v||'0').replace(/^android-v/i,'').replace(/^v/i,'').split(/[.+-]/).map(n=>parseInt(n,10)||0)}
+function compareVersions(a,b){
+ const x=versionParts(a),y=versionParts(b);
+ for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1;}
+ return 0;
+}
+async function checkAppUpdates(){
+ const status=$('updateStatus'),download=$('downloadUpdate'),check=$('checkUpdates');
+ status.textContent='Buscando actualizaciones...';download.classList.add('hide');latestApkUrl='';check.disabled=true;
+ try{
+  const response=await fetch('https://api.github.com/repos/willklassen84/aromas-pos-windows/releases?per_page=30',{headers:{'Accept':'application/vnd.github+json'}});
+  if(!response.ok)throw new Error('No se pudo consultar GitHub (HTTP '+response.status+').');
+  const releases=await response.json();
+  const androidReleases=releases.filter(r=>!r.draft&&!r.prerelease&&/^android-v/i.test(r.tag_name||'')).sort((a,b)=>compareVersions(b.tag_name,a.tag_name));
+  if(!androidReleases.length){status.textContent='Todavía no hay una actualización Android publicada.';return;}
+  const latest=androidReleases[0],latestVersion=String(latest.tag_name).replace(/^android-v/i,'');
+  const apk=(latest.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  if(compareVersions(latestVersion,installedVersion)<=0){status.textContent='Está instalada la versión más reciente ('+installedVersion+').';return;}
+  if(!apk){status.textContent='Hay una versión '+latestVersion+', pero el APK todavía no está adjunto a la publicación.';return;}
+  latestApkUrl=apk.browser_download_url;
+  status.textContent='Nueva versión disponible: '+latestVersion+' (actual: '+installedVersion+').';
+  download.classList.remove('hide');
+ }catch(error){status.textContent='No se pudo comprobar: '+(error.message||'Error de conexión.');}
+ finally{check.disabled=false;}
+}
+try{
+ if(window.AromasAndroid&&window.AromasAndroid.getVersionName){installedVersion=window.AromasAndroid.getVersionName();}
+ $('appVersion').textContent='Versión instalada: '+installedVersion;
+}catch(_){$('appVersion').textContent='Versión instalada: '+installedVersion;}
+$('checkUpdates').onclick=checkAppUpdates;
+$('downloadUpdate').onclick=()=>{
+ if(!latestApkUrl)return;
+ if(window.AromasAndroid&&window.AromasAndroid.openUpdateUrl)window.AromasAndroid.openUpdateUrl(latestApkUrl);
+ else window.open(latestApkUrl,'_blank');
+};
+
 </script></body></html>
