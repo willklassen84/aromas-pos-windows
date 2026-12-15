@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Restaurante Aroma's POS</title><style>
 :root{font-family:Segoe UI,Arial,sans-serif;color:#202a32;background:#f3f5f7}*{box-sizing:border-box}body{margin:0}header{background:#172b38;color:white;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header h1{font-size:21px;margin:0}.tabs{display:flex;gap:6px;flex-wrap:wrap;background:white;padding:10px 14px;position:sticky;top:0;z-index:5;border-bottom:1px solid #dce2e6}.tabs button,.cats button{background:#e8edf1;color:#24323b}.tabs button.active,.cats button.active{background:#245b78;color:#fff}button{border:0;border-radius:7px;padding:9px 12px;background:#245b78;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#e8edf1;color:#25343d}.danger{background:#a63a3a}.good{background:#26744d}.wrap{max-width:1500px;margin:auto;padding:15px}.panel{background:white;border:1px solid #dfe5e9;border-radius:10px;padding:14px;margin-bottom:14px}.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px}.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row>*{flex:1}.row .fit{flex:0 0 auto}label{display:block;font-size:13px;color:#53616b;margin:7px 0 4px}input,select,textarea{width:100%;padding:9px;border:1px solid #cbd4da;border-radius:7px;font:inherit;background:white}textarea{min-height:60px}.cats{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.prod{background:#fff;color:#202a32;text-align:left;border:1px solid #dce3e8;min-height:82px}.prod b{display:block}.prod small,.muted{color:#687780;font-size:12px}.cartline{display:grid;grid-template-columns:minmax(0,1fr) 58px 90px 32px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f2}.cartline input{padding:6px}.total{font-size:24px;font-weight:800}.hidden{display:none!important}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e7ecef;text-align:left;font-size:14px}th{color:#596771}.order{border:1px solid #dfe5e9;border-radius:8px;padding:12px;margin:8px 0}.order h3{margin:0 0 6px}.pill{background:#e9eef2;border-radius:20px;padding:3px 8px;font-size:12px}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.note{background:#fff7e5;border-radius:8px;padding:10px;font-size:13px;color:#70561d}.status{font-weight:700}.split{display:grid;grid-template-columns:1fr 1fr;gap:8px}.right{text-align:right}@media(max-width:850px){.grid{grid-template-columns:1fr}.wrap{padding:8px}}@media print{body{background:white}.tabs,header,.no-print{display:none!important}.wrap{padding:0}.panel{border:0}}
-</style></head><body><header><div><h1>Restaurante Aroma's</h1><small>Gestión de pedidos y caja · Guaraníes (Gs.)</small></div><div id="clock"></div></header><nav class="tabs"><button data-tab="venta" class="active">Nuevo pedido</button><button data-tab="pedidos">Pedidos activos</button><button data-tab="historial">Historial</button><button data-tab="productos">Productos</button><button data-tab="caja">Caja / cierre</button><button data-tab="datos">Respaldo</button></nav><main class="wrap">
+</style></head><body><header><div><h1>Restaurante Aroma's</h1><small>Gestión de pedidos y caja · Guaraníes (Gs.)</small></div><div id="clock"></div></header><nav class="tabs"><button data-tab="venta" class="active">Nuevo pedido</button><button data-tab="pedidos">Pedidos activos</button><button data-tab="historial">Historial</button><button data-tab="productos">Productos</button><button data-tab="caja">Caja / cierre</button><button data-tab="datos">Respaldo</button><button data-tab="dispositivos">Dispositivos</button></nav><main class="wrap">
 <section id="venta"><div class="grid"><div class="panel"><h2>Crear pedido</h2><div class="row"><div><label>Tipo</label><select id="tipo"><option value="Interior">Mesa interior</option><option value="Exterior">Mesa exterior</option><option value="Llevar">Para llevar</option></select></div><div id="mesaBox"><label>Mesa</label><select id="mesa"></select></div><div><label>Nombre / referencia</label><input id="cliente" placeholder="Opcional"></div></div><label>Buscar producto</label><input id="buscar" placeholder="Escriba para buscar..."/><div class="cats" id="cats"></div><div class="products" id="products"></div></div>
 <div class="panel"><h2 id="cartTitle">Pedido actual</h2><div id="cart"></div><label>Observaciones generales</label><textarea id="orderNote" placeholder="Sin cebolla, término de carne, etc."></textarea><div class="row"><div><label>Pago inicial (opcional)</label><input id="payAmount" type="number" min="0" placeholder="0"></div><div><label>Medio de pago</label><select id="payMethod"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></div></div><div class="row" style="align-items:center;margin-top:12px"><div class="total" id="cartTotal">Gs. 0</div><button class="good" id="saveOrder">Crear pedido</button><button class="secondary" id="clearCart">Vaciar</button></div><p class="muted" id="editHint"></p></div></div></section>
 <section id="pedidos" class="hidden"><div class="panel"><h2>Pedidos activos</h2><div id="activeOrders"></div></div></section>
@@ -8,7 +8,7 @@
 <section id="productos" class="hidden"><div class="panel"><h2>Administrar productos</h2><div class="row"><input id="pName" placeholder="Nombre del producto"><select id="pCat"></select><input id="pPrice" type="number" min="0" placeholder="Precio Gs."><button id="addProduct">Agregar producto</button></div><p class="muted">Puede editar precio, categoría, nombre y disponibilidad. Los cambios se guardan automáticamente.</p><input id="productSearch" placeholder="Filtrar productos"><div id="productTable"></div></div></section>
 <section id="caja" class="hidden"><div class="panel"><h2>Resumen de caja</h2><div class="row"><div><label>Desde</label><input type="date" id="dateFrom"></div><div><label>Hasta</label><input type="date" id="dateTo"></div><button id="refreshCash">Actualizar</button></div><div id="cashSummary"></div></div></section>
 <section id="datos" class="hidden"><div class="panel"><h2>Respaldo y datos</h2><p>Los pedidos y productos se guardan en este navegador de Windows. Descargue copias de seguridad regularmente.</p><div class="actions"><button id="backup">Descargar respaldo JSON</button><label class="secondary" style="padding:9px 12px;border-radius:7px;cursor:pointer">Restaurar respaldo <input type="file" id="restore" accept="application/json" style="display:none"></label><button class="secondary" id="exportCsv">Exportar productos CSV</button></div><p class="note">No borre los datos del navegador ni use otro perfil de Edge sin restaurar primero su respaldo.</p><p id="dataInfo" class="muted"></p></div></section>
-</main><script>
+<section id="dispositivos" class="hidden"><div class="panel"><h2>Conexión con Android</h2><p>Conecte el teléfono o tablet a la misma red Wi-Fi que esta computadora. Mantenga Aroma's POS abierto para recibir pedidos.</p><div id="networkStatus" class="note">Iniciando servicio local...</div><label>Dirección del PC</label><div id="networkAddresses" class="muted">Buscando dirección de red...</div><label>Puerto</label><b>38741</b><label>Código de vinculación</label><div class="row"><input id="networkToken" readonly value="Cargando..."><button type="button" class="secondary fit" id="copyNetworkToken">Copiar código</button></div><p class="muted">Use esta dirección y este código para vincular la aplicación Android. El código solo permite acceso a dispositivos que usted vincule.</p></div></section></main><script>
 const seed=[
 ['Milanesas','Milanesa simple',65000],['Milanesas','Milanesa napolitana',80000],['Milanesas','Milanesa a la pimienta',80000],['Milanesas','Milanesa al champiñón',90000],['Milanesas','Milanesa a la mexicana',80000],
 ['Guarniciones','Puré de papa',20000],['Guarniciones','Ensalada de papa',20000],['Guarniciones','Arroz blanco',20000],['Guarniciones','Ensalada de verduras',20000],
@@ -731,4 +731,144 @@ renderAll();
   if(data.status==='error')status.textContent='Error de actualización: '+data.message;
  });
 })();
+
+// ===== ANDROID LOCAL NETWORK BRIDGE =====
+if (window.aromasNetwork) {
+  const originalPersistForNetwork = persist;
+  persist = function() {
+    originalPersistForNetwork();
+    window.aromasNetwork.publishState({
+      products: products,
+      orders: orders,
+      exteriorTables: exteriorTables || []
+    });
+  };
+
+  function publishNetworkState() {
+    window.aromasNetwork.publishState({
+      products: products,
+      orders: orders,
+      exteriorTables: exteriorTables || []
+    });
+  }
+
+  function networkResult(requestId, ok, data, error) {
+    window.aromasNetwork.sendResult({ requestId: requestId, ok: ok, data: data, error: error });
+  }
+
+  window.aromasNetwork.onIncoming(async function(message) {
+    try {
+      const p = message.payload || {};
+      if (message.action === 'new-order') {
+        if (!Array.isArray(p.items) || !p.items.length) throw new Error('El pedido no contiene productos.');
+        if (!['Interior','Exterior','Llevar'].includes(p.type)) throw new Error('Tipo de pedido inválido.');
+        if (p.type === 'Llevar' && !String(p.customer || '').trim()) throw new Error('Falta el nombre del cliente para llevar.');
+        if (orders.some(o => o.id === p.id)) {
+          networkResult(message.requestId, true, { duplicate: true, id: p.id });
+          return;
+        }
+        const items = p.items.map(x => ({
+          productId: String(x.productId || (x.temporary ? 'manual_' + uid() : 'android_' + uid())),
+          name: String(x.name || '').trim(),
+          cat: String(x.cat || (x.temporary ? 'Otros' : '')),
+          price: Math.max(0, Number(x.price) || 0),
+          qty: Math.max(1, Math.floor(Number(x.qty) || 1)),
+          note: String(x.note || ''),
+          ...(x.temporary ? { temporary: true } : {})
+        }));
+        if (items.some(x => !x.name || x.price <= 0)) throw new Error('Hay un producto con descripción o precio inválido.');
+        const order = {
+          id: String(p.id || 'android_' + uid()),
+          no: nextNo(),
+          type: p.type,
+          table: p.type === 'Llevar' ? 'Para llevar' : String(p.table || ''),
+          customer: String(p.customer || '').trim(),
+          items: items,
+          note: String(p.note || ''),
+          total: items.reduce((sum, x) => sum + x.price * x.qty, 0),
+          payments: [],
+          status: 'Pendiente',
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+          printedKitchen: false,
+          source: 'Android'
+        };
+        if (p.type !== 'Llevar' && !order.table) throw new Error('Falta seleccionar una mesa.');
+        orders.unshift(order);
+        persist();
+        renderAll();
+        setTimeout(() => printTicket(order.id, true, true), 300);
+        networkResult(message.requestId, true, { id: order.id, no: order.no });
+        return;
+      }
+
+      if (message.action === 'update-order') {
+        const order = orders.find(o => o.id === String(p.id));
+        if (!order || order.status === 'Cerrado') throw new Error('No se encontró un pedido activo para modificar.');
+        if (!Array.isArray(p.items) || !p.items.length) throw new Error('El pedido debe contener productos.');
+        const cleanItems = p.items.map(x => ({
+          productId: String(x.productId || (x.temporary ? 'manual_' + uid() : 'android_' + uid())),
+          name: String(x.name || '').trim(),
+          cat: String(x.cat || (x.temporary ? 'Otros' : '')),
+          price: Math.max(0, Number(x.price) || 0),
+          qty: Math.max(1, Math.floor(Number(x.qty) || 1)),
+          note: String(x.note || ''),
+          ...(x.temporary ? { temporary: true } : {})
+        }));
+        if (cleanItems.some(x => !x.name || x.price <= 0)) throw new Error('Hay un producto con descripción o precio inválido.');
+        const previous = order.items || [];
+        const oldCounts = new Map();
+        previous.filter(x => !isDrink(x)).forEach(x => {
+          const key = x.productId + '|' + (x.note || '');
+          oldCounts.set(key, (oldCounts.get(key) || 0) + x.qty);
+        });
+        const newCounts = new Map();
+        cleanItems.filter(x => !isDrink(x)).forEach(x => {
+          const key = x.productId + '|' + (x.note || '');
+          newCounts.set(key, (newCounts.get(key) || 0) + x.qty);
+        });
+        const delta = [];
+        cleanItems.filter(x => !isDrink(x)).forEach(x => {
+          const key = x.productId + '|' + (x.note || '');
+          const already = delta.filter(d => d.productId + '|' + (d.note || '') === key).reduce((n,d) => n + d.qty, 0);
+          const extra = Math.max(0, (newCounts.get(key) || 0) - (oldCounts.get(key) || 0) - already);
+          if (extra) delta.push({ ...x, qty: extra });
+        });
+        order.items = cleanItems;
+        order.total = cleanItems.reduce((sum, x) => sum + x.price * x.qty, 0);
+        order.note = String(p.note || '');
+        order.updated = new Date().toISOString();
+        persist();
+        renderAll();
+        if (delta.length) setTimeout(() => printTicket(order.id, true, true, delta), 300);
+        networkResult(message.requestId, true, { id: order.id, no: order.no, total: order.total });
+        return;
+      }
+      throw new Error('Acción no reconocida.');
+    } catch (error) {
+      networkResult(message.requestId, false, null, error.message || 'Error al recibir el pedido.');
+    }
+  });
+
+  const networkInfo = document.getElementById('networkStatus');
+  function showNetworkInfo(info) {
+    if (!info) return;
+    networkInfo.textContent = info.running
+      ? 'Servicio activo. El PC está listo para recibir pedidos.'
+      : 'El servicio de red no está disponible. Reinicie Aroma\\'s POS.';
+    document.getElementById('networkAddresses').textContent =
+      (info.addresses || []).length ? info.addresses.map(ip => 'http://' + ip + ':' + info.port).join(' · ') : 'No se detectó una conexión Wi-Fi o Ethernet.';
+    document.getElementById('networkToken').value = info.token || '';
+  }
+  window.aromasNetwork.onInfo(showNetworkInfo);
+  window.aromasNetwork.getInfo().then(showNetworkInfo).catch(() => {});
+  document.getElementById('copyNetworkToken').onclick = () => {
+    const field = document.getElementById('networkToken');
+    field.select();
+    document.execCommand('copy');
+    alert('Código copiado.');
+  };
+  publishNetworkState();
+}
+
 </script></body></html>
