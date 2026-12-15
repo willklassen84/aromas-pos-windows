@@ -565,6 +565,31 @@ function printCustomerStatement(id){
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Estado de cuenta</title><style>body{font:14px Arial;margin:25px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #aaa;padding:8px;text-align:left}.right{text-align:right}.total{font-size:18px;font-weight:bold;text-align:right;margin-top:20px}@media print{button{display:none}}</style></head><body><h2>RESTAURANTE AROMA\'S<br>ESTADO DE CUENTA</h2><p><b>Cliente:</b> '+esc(c.name)+'<br><b>RUC / CI:</b> '+esc(c.document||'')+'<br><b>Teléfono:</b> '+esc(c.phone||'')+'<br><b>Dirección:</b> '+esc(c.address||'')+'</p><table><thead><tr><th>Pedido</th><th>Fecha</th><th>Mesa</th><th>Total</th><th>Pagado</th><th>Saldo</th></tr></thead><tbody>'+rows+'</tbody></table><p class="total">Total crédito: '+fmt(total)+'<br>Total pagado: '+fmt(payments)+'<br>Saldo pendiente: '+fmt(total-payments)+'</p><p>Generado: '+new Date().toLocaleString('es-PY')+'</p></body></html>');
  w.document.close();w.onload=()=>{w.focus();w.print();};
 }
+function numeroEnLetras(n){
+ n=Math.floor(Math.abs(Number(n)||0));
+ if(n===0)return 'CERO';
+ const u=['','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE'];
+ const d=['','DIEZ','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
+ const c=['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
+ const especiales=['DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECISÉIS','DIECISIETE','DIECIOCHO','DIECINUEVE'];
+ function grupo(x){
+  if(x===0)return '';
+  if(x===100)return 'CIEN';
+  let out='';
+  if(x>=100){out=c[Math.floor(x/100)];x%=100;}
+  if(x>=10&&x<20){return (out?out+' ':'')+especiales[x-10];}
+  if(x>=20&&x<30){out+=(out?' ':'')+(x===20?'VEINTE':x===21?'VEINTIUNO':'VEINTI'+u[x-20]);return out;}
+  if(x>=30){out+=(out?' ':'')+d[Math.floor(x/10)];x%=10;if(x)out+=' Y '+u[x];}
+  else if(x>0)out+=(out?' ':'')+u[x];
+  return out;
+ }
+ const millones=Math.floor(n/1000000),miles=Math.floor(n%1000000/1000),resto=n%1000;
+ let parts=[];
+ if(millones)parts.push(millones===1?'UN MILLÓN':grupo(millones).replace(/UNO$/,'UN')+' MILLONES');
+ if(miles)parts.push(miles===1?'MIL':grupo(miles).replace(/UNO$/,'UN')+' MIL');
+ if(resto)parts.push(grupo(resto));
+ return parts.join(' ').replace(/VEINTIUNO MILLONES/g,'VEINTIÚN MILLONES').replace(/VEINTIUNO MIL/g,'VEINTIÚN MIL').replace(/\bUNO MILLONES/g,'UN MILLONES').replace(/\bUNO MIL/g,'UN MIL');
+}
 function printFactura(id){
  const o=orders.find(x=>x.id===id);if(!o)return;
  const c=customerById(o.customerId)||{};
@@ -601,9 +626,9 @@ function printFactura(id){
   if(!v.items.length)return alert('Agregue al menos un ítem a la factura.');
   if(v.items.some(x=>!x.description||!x.hasPrice))return alert('Complete la descripción y el precio unitario de cada ítem.');
   if(v.gross<=0)return alert('Ingrese un precio total mayor que cero.');
-  const copies=[1,2,3].map((_,copyIndex)=>'<div class="copy" style="top:'+(copyIndex===0?1:copyIndex===1?2:0)+'mm"><div class="date">'+date+'</div><div class="condition" style="left:'+(o.isCredit?'171':'151')+'mm">X</div><div class="name">'+esc(c.name||o.customer||'')+'</div><div class="doc">'+esc(c.document||'')+'</div><div class="phone">'+esc(c.phone||'')+'</div><div class="address">'+esc(c.address||'')+'</div>'+v.items.map((x,index)=>{const lineGross=x.qty*x.unitGross,lineIva=v.rate===10?Math.round(lineGross/11):v.rate===5?Math.round(lineGross/21):0,lineBase=lineGross-lineIva,top=38+index*6;return '<div class="qty" style="top:'+top+'mm">'+x.qty+'</div><div class="description" style="top:'+top+'mm">'+esc(x.description)+'</div><div class="unit" style="top:'+top+'mm">'+fmt(lineBase/x.qty)+'</div><div class="exempt" style="top:'+top+'mm">'+(v.rate===0?fmt(lineBase):'')+'</div><div class="tax5" style="top:'+top+'mm">'+(v.rate===5?fmt(lineBase):'')+'</div><div class="tax10" style="top:'+top+'mm">'+(v.rate===10?fmt(lineBase):'')+'</div>';}).join('')+'<div class="subtotal">'+fmt(v.base)+'</div><div class="payable">'+fmt(v.gross)+'</div><div class="iva">'+fmt(v.iva)+'</div></div>').join('');
+  const copies=[1,2,3].map((_,copyIndex)=>'<div class="copy" style="top:'+(copyIndex===0?1:copyIndex===1?2:0)+'mm"><div class="date">'+date+'</div><div class="condition" style="left:'+(o.isCredit?'171':'151')+'mm">X</div><div class="name">'+esc(c.name||o.customer||'')+'</div><div class="doc">'+esc(c.document||'')+'</div><div class="phone">'+esc(c.phone||'')+'</div><div class="address">'+esc(c.address||'')+'</div>'+v.items.map((x,index)=>{const lineGross=x.qty*x.unitGross,top=38+index*6;return '<div class="qty" style="top:'+top+'mm">'+x.qty+'</div><div class="description" style="top:'+top+'mm">'+esc(x.description)+'</div><div class="unit" style="top:'+top+'mm">'+fmt(x.unitGross)+'</div><div class="exempt" style="top:'+top+'mm">'+(v.rate===0?fmt(lineGross):'')+'</div><div class="tax5" style="top:'+top+'mm">'+(v.rate===5?fmt(lineGross):'')+'</div><div class="tax10" style="top:'+top+'mm">'+(v.rate===10?fmt(lineGross):'')+'</div>';}).join('')+'<div class="subtotal">'+fmt(v.gross)+'</div><div class="payableWords">'+numeroEnLetras(v.gross)+' GUARANÍES</div><div class="payable">'+fmt(v.gross)+'</div><div class="iva10">'+(v.rate===10?fmt(v.iva):v.rate===5?fmt(v.iva):'')+'</div><div class="iva">'+fmt(v.iva)+'</div></div>').join('');
   const w=window.open('','_blank','width=900,height=1100');if(!w)return alert('Permita ventanas emergentes para imprimir.');
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Factura pedido #'+o.no+'</title><style>@page{size:215mm 321mm;margin:0}*{box-sizing:border-box}body{margin:0;color:#111;font:10px Arial}.sheet{width:215mm;height:321mm;position:relative}.copy{position:relative;width:210mm;height:107mm;page-break-inside:avoid;overflow:hidden}.date,.condition,.name,.doc,.phone,.address,.qty,.description,.unit,.exempt,.tax5,.tax10,.subtotal,.payable,.iva{position:absolute;white-space:nowrap}.date{left:30mm;top:18mm}.condition{top:15.5mm}.name{left:36mm;top:24mm}.doc{left:114mm;top:24mm}.phone{left:166mm;top:24mm}.address{left:30mm;top:28mm}.qty{left:15mm}.description{left:36mm;font-weight:bold}.unit{left:122mm}.exempt{left:140mm}.tax5{left:160mm}.tax10{left:183mm}.subtotal{left:183mm;top:83mm;font-weight:bold}.payable{left:183mm;top:88mm;font-weight:bold}.iva{left:183mm;top:92mm;font-weight:bold}@media screen{body{background:#ddd}.sheet{background:white;margin:10px auto;box-shadow:0 0 8px #888}}</style></head><body><div class="sheet">'+copies+'</div></body></html>');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Factura pedido #'+o.no+'</title><style>@page{size:215mm 321mm;margin:0}*{box-sizing:border-box}body{margin:0;color:#111;font:10px Arial}.sheet{width:215mm;height:321mm;position:relative}.copy{position:relative;width:210mm;height:107mm;page-break-inside:avoid;overflow:hidden}.date,.condition,.name,.doc,.phone,.address,.qty,.description,.unit,.exempt,.tax5,.tax10,.subtotal,.payableWords,.payable,.iva10,.iva{position:absolute;white-space:nowrap}.date{left:30mm;top:18mm}.condition{top:15.5mm}.name{left:36mm;top:24mm}.doc{left:114mm;top:24mm}.phone{left:166mm;top:24mm}.address{left:30mm;top:28mm}.qty{left:15mm}.description{left:36mm;font-weight:bold}.unit{left:122mm}.exempt{left:140mm}.tax5{left:160mm}.tax10{left:183mm}.subtotal{left:183mm;top:83mm;font-weight:bold}.payableWords{left:72mm;top:88mm;font-weight:bold;font-size:9px}.payable{left:183mm;top:88mm;font-weight:bold}.iva10{left:105mm;top:92mm;font-weight:bold}.iva{left:183mm;top:92mm;font-weight:bold}@media screen{body{background:#ddd}.sheet{background:white;margin:10px auto;box-shadow:0 0 8px #888}}</style></head><body><div class="sheet">'+copies+'</div></body></html>');
   w.document.close();w.onload=()=>{w.focus();w.print();};modal.remove();
  };
 }
