@@ -24,6 +24,8 @@ autoUpdater.on('download-progress',p=>sendUpdateStatus({status:'downloading',per
 autoUpdater.on('update-downloaded',info=>sendUpdateStatus({status:'downloaded',version:info.version}));
 autoUpdater.on('error',err=>sendUpdateStatus({status:'error',message:err.message}));
 
+ipcMain.handle('aromas-network:info', () => getNetworkInfo());
+
 ipcMain.handle('aromas-updates:check',async()=>{
   if(!app.isPackaged) return {status:'development'};
   await autoUpdater.checkForUpdates();
