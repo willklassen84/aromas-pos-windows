@@ -533,7 +533,7 @@ function addCreditMovement(){
   const normalized=document.getElementById('creditMoveType').value;
   const effect=document.getElementById('creditMoveEffect').value;
   const raw=document.getElementById('creditMoveAmount').value.trim();
-  const amount=Number(raw.replace(/\\./g,'').replace(/,/g,'.'));
+  const amount=Number(raw.replace(/\./g,'').replace(/,/g,'.'));
   const description=document.getElementById('creditMoveDescription').value.trim();
   if(!name)return alert('Ingrese el nombre del cliente.');
   if(!Number.isFinite(amount)||amount<=0)return alert('Ingrese un importe válido mayor que cero.');
