@@ -28,7 +28,8 @@ android {
     }
     signingConfigs {
         create("release") {
-            if (!signingBase64.isNullOrBlank()) {
+            if (!signingBase64.isNullOrBlank() && !signingStorePassword.isNullOrBlank() &&
+                !signingKeyAlias.isNullOrBlank() && !signingKeyPassword.isNullOrBlank()) {
                 storeFile = signingFile
                 storePassword = signingStorePassword
                 keyAlias = signingKeyAlias
@@ -38,11 +39,10 @@ android {
     }
     buildTypes {
         getByName("release") {
-            if (signingBase64.isNullOrBlank() || signingStorePassword.isNullOrBlank() ||
-                signingKeyAlias.isNullOrBlank() || signingKeyPassword.isNullOrBlank()) {
-                throw GradleException("Android release signing secrets are missing. Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD in GitHub Actions.")
+            if (!signingBase64.isNullOrBlank() && !signingStorePassword.isNullOrBlank() &&
+                !signingKeyAlias.isNullOrBlank() && !signingKeyPassword.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
             }
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
