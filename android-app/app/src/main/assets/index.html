@@ -72,7 +72,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 <div id="products"></div>
 <button id="temporary" class="secondary" style="width:100%">+ Artículo temporal</button>
 </section>
-<section class="panel hide" id="cartPanel"><h3>3. Revisar pedido</h3><div id="cart"></div><div class="total" id="total">TOTAL: Gs. 0</div>
+<section class="panel hide" id="cartPanel"><div class="row"><h3>Revisar pedido</h3><button id="backProducts" class="secondary" type="button">Volver</button></div><div id="cart"></div><div class="total" id="total">TOTAL: Gs. 0</div>
 <button id="send" class="good" style="width:100%">Enviar pedido a la computadora</button>
 <button id="clear" class="secondary" style="width:100%">Vaciar pedido</button></section>
 
@@ -95,12 +95,14 @@ function setMainView(view){
  orderFilter=view==='history'?'history':'active';renderOrders();window.scrollTo({top:0,behavior:'smooth'});
 }
 function showOrderEditor(){
+ mainView='new';cartVisible=false;
+ document.querySelectorAll('[data-main-view]').forEach(b=>b.classList.toggle('active',b.dataset.mainView==='new'));
  $('newOrderPanel').classList.remove('hide');$('productsPanel').classList.remove('hide');$('cartPanel').classList.add('hide');$('ordersPanel').classList.add('hide');
- $('floatingOrderBar').classList.remove('hide');cartVisible=false;window.scrollTo({top:0,behavior:'smooth'});
+ $('floatingOrderBar').classList.toggle('hide',!connected || cart.length===0);window.scrollTo({top:0,behavior:'smooth'});
 }
 function showOrderList(){setMainView('active');}
-function showCart(){if(!cart.length){alert('Agregue productos para ver el pedido.');return;}cartVisible=true;$('cartPanel').classList.remove('hide');window.scrollTo({top:$('cartPanel').offsetTop-12,behavior:'smooth'});}
-function hideCart(){cartVisible=false;$('cartPanel').classList.add('hide');window.scrollTo({top:0,behavior:'smooth'});}
+function showCart(){if(!cart.length){alert('Agregue productos para ver el pedido.');return;}cartVisible=true;$('floatingOrderBar').classList.add('hide');$('cartPanel').classList.remove('hide');window.scrollTo({top:$('cartPanel').offsetTop-12,behavior:'smooth'});}
+function hideCart(){cartVisible=false;$('cartPanel').classList.add('hide');$('floatingOrderBar').classList.toggle('hide',mainView!=='new' || !connected || cart.length===0);window.scrollTo({top:0,behavior:'smooth'});}
 function startNewOrder(){editingId=null;cart=[];$('type').value='Interior';$('customer').value='';$('orderNote').value='';renderTables();renderCart();$('cartTitle').textContent='Nuevo pedido';showOrderEditor();}
 const money=n=>'Gs. '+Number(n||0).toLocaleString('es-PY');
 function setStatus(t){$('status').textContent=t}
@@ -151,7 +153,7 @@ function renderCart(){
  $('cart').innerHTML=cart.map((x,i)=>'<div class="cartitem"><b>'+esc(x.name)+'</b> <small>'+money(x.price)+' c/u</small><div class="row"><button data-minus="'+i+'" class="secondary">−</button><b style="text-align:center">'+x.qty+'</b><button data-plus="'+i+'" class="secondary">+</button><button data-remove="'+i+'" class="danger">Quitar</button></div><input data-note="'+i+'" placeholder="Nota del producto" value="'+esc(x.note||'')+'"></div>').join('')||'<p class="muted">Seleccione productos para comenzar.</p>';
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);$('total').textContent='TOTAL: '+money(total);
  const qty=cart.reduce((s,x)=>s+x.qty,0);$('barItems').textContent='Mi pedido · '+qty+' '+(qty===1?'producto':'productos');$('barTotal').textContent=money(total);
- $('floatingOrderBar').classList.toggle('hide',mainView!=='new' || !connected);
+ $('floatingOrderBar').classList.toggle('hide',mainView!=='new' || !connected || cart.length===0 || cartVisible);
  $('cartTitle').textContent=editingId?'Editar pedido #'+(orders.find(o=>o.id===editingId)?.no||''):'Nuevo pedido';
  $('send').textContent=editingId?'Guardar cambios en el pedido':'Enviar pedido a la computadora';
  document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{const i=+b.dataset.minus;if(cart[i].qty<=1)cart.splice(i,1);else cart[i].qty--;renderCart()});
@@ -212,7 +214,7 @@ async function sendOrder(){
 $('connect').onclick=connect;$('refresh').onclick=()=>refreshData().catch(e=>setStatus(e.message));
 $('connectionToggle').onclick=()=>{$('connectionPanel').classList.toggle('hide');window.scrollTo({top:0,behavior:'smooth'});};
 document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>{if(b.dataset.mainView==='new')startNewOrder();else setMainView(b.dataset.mainView);});
-$('openCart').onclick=showCart;
+$('openCart').onclick=showCart;$('backProducts').onclick=hideCart;
 $('newOrder').onclick=startNewOrder;$('backOrders').onclick=()=>{cart=[];editingId=null;renderCart();showOrderList()};
 $('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').onclick=()=>{cart=[];editingId=null;renderCart();hideCart();};
 $('type').onchange=renderTables;$('category').onchange=renderProducts;$('search').oninput=renderProducts;
