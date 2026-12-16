@@ -39,6 +39,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 <div class="wrap">
 <section class="panel" id="connectionPanel"><h2>Conexión con la computadora</h2>
 <p class="muted">Conecte este teléfono con la computadora donde funciona Aromas POS.</p>
+<button id="scanQr" class="good" style="width:100%">Escanear código QR del PC</button>
 <input id="address" placeholder="Dirección del PC, ej. http://192.168.1.10:38741">
 <input id="token" placeholder="Código de vinculación">
 <button id="connect" class="good" style="width:100%">Conectar / actualizar</button>
@@ -106,6 +107,17 @@ function hideCart(){cartVisible=false;$('cartPanel').classList.add('hide');$('fl
 function startNewOrder(){editingId=null;cart=[];$('type').value='Interior';$('customer').value='';$('orderNote').value='';renderTables();renderCart();$('cartTitle').textContent='Nuevo pedido';showOrderEditor();}
 const money=n=>'Gs. '+Number(n||0).toLocaleString('es-PY');
 function setStatus(t){$('status').textContent=t}
+function onAromasQrScanned(raw){
+ try{
+  const data=JSON.parse(raw);
+  if(!data||data.type!=='aromas-pos-pair'||data.version!==1||typeof data.address!=='string'||typeof data.token!=='string')throw new Error('Este QR no pertenece a Aroma POS.');
+  const match=data.address.match(/^http:\/\/(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):38741$/);
+  if(!match||!data.token.trim())throw new Error('El QR no contiene una dirección local válida.');
+  $('address').value=data.address;$('token').value=data.token;
+  setStatus('Código QR leído. Conectando con la computadora...');
+  connect();
+ }catch(e){setStatus(e.message||'No se pudo leer el código QR.');}
+}
 function base(){return $('address').value.trim().replace(/\/$/,'')}
 async function api(path,method='GET',body=null){
  const res=await fetch(base()+path,{method,headers:{'X-Aromas-Token':$('token').value.trim(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -211,6 +223,7 @@ async function sendOrder(){
  }catch(e){alert('No se pudo enviar el pedido: '+e.message)}
  finally{$('send').disabled=false}
 }
+$('scanQr').onclick=()=>{if(window.AromasAndroid&&window.AromasAndroid.scanQr)window.AromasAndroid.scanQr();else setStatus('El escáner QR no está disponible en esta versión.');};
 $('connect').onclick=connect;$('refresh').onclick=()=>refreshData().catch(e=>setStatus(e.message));
 $('connectionToggle').onclick=()=>{$('connectionPanel').classList.toggle('hide');window.scrollTo({top:0,behavior:'smooth'});};
 document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>{if(b.dataset.mainView==='new')startNewOrder();else setMainView(b.dataset.mainView);});
