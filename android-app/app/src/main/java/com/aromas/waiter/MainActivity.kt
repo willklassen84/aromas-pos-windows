@@ -1,7 +1,9 @@
 package com.aromas.waiter
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -13,6 +15,10 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+
+    companion object {
+        private const val CAMERA_PERMISSION_REQUEST = 4101
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,16 +34,42 @@ class MainActivity : Activity() {
         setContentView(web)
     }
 
+    private fun startQrScanner() {
+        try {
+            IntentIntegrator(this)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                .setPrompt("Escanee el código QR de Dispositivos en la PC")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false)
+                .initiateScan()
+        } catch (e: Exception) {
+            showScannerError("No se pudo abrir el escáner QR: ${e.message ?: "error desconocido"}")
+        }
+    }
+
+    private fun showScannerError(message: String) {
+        if (::web.isInitialized) {
+            web.post {
+                web.evaluateJavascript(
+                    "document.getElementById('status').textContent=" + JSONObject.quote(message),
+                    null
+                )
+            }
+        }
+    }
+
     inner class AromasBridge {
         @JavascriptInterface
         fun scanQr() {
             runOnUiThread {
-                IntentIntegrator(this@MainActivity)
-                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                    .setPrompt("Escanee el código QR de Dispositivos en la PC")
-                    .setBeepEnabled(false)
-                    .setOrientationLocked(false)
-                    .initiateScan()
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    startQrScanner()
+                } else {
+                    requestPermissions(
+                        arrayOf(Manifest.permission.CAMERA),
+                        CAMERA_PERMISSION_REQUEST
+                    )
+                }
             }
         }
 
@@ -57,6 +89,21 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PERMISSION_REQUEST) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startQrScanner()
+            } else {
+                showScannerError("Permiso de cámara denegado. Autorice la cámara para escanear el QR.")
+            }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
         if (result != null) {
@@ -65,6 +112,8 @@ class MainActivity : Activity() {
                 web.post {
                     web.evaluateJavascript("window.onAromasQrScanned(" + JSONObject.quote(contents) + ")", null)
                 }
+            } else {
+                showScannerError("Escaneo cancelado. Puede intentar nuevamente.")
             }
             return
         }
