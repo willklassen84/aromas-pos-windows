@@ -3,18 +3,55 @@
 <title>Aroma's Pedidos</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101820;color:#eef3f6;font:16px Arial,sans-serif}header{background:#172b38;padding:16px;position:sticky;top:0;z-index:2}h1{font-size:21px;margin:0}small,.muted{color:#aab7c0}.wrap{padding:12px;max-width:760px;margin:auto}.panel{background:#1c2a34;border:1px solid #34444f;border-radius:12px;padding:13px;margin:12px 0}h2{font-size:18px;margin:0 0 10px}input,select,textarea{width:100%;padding:12px;margin:5px 0 9px;border:1px solid #53636e;border-radius:8px;background:#f7f9fa;color:#17232b;font-size:16px}textarea{min-height:65px}button{border:0;border-radius:9px;background:#286787;color:white;padding:12px;font-weight:bold;font-size:15px;margin:4px 2px;min-height:44px}.secondary{background:#43535e}.danger{background:#963d3d}.good{background:#26744d}.product{display:block;width:100%;text-align:left;background:#293d49;margin:5px 0}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.cartitem{border-bottom:1px solid #46545e;padding:9px 0}.cartitem button{min-width:45px}.status{padding:9px;border-radius:8px;background:#314451;margin-top:8px}.hide{display:none}.orderbtn{display:block;width:100%;text-align:left;background:#354955}.filter{background:#43535e;flex:1}.filter.active{background:#286787;outline:2px solid #79b9d8}.ordercard{border:1px solid #465965;border-radius:9px;padding:10px;margin:9px 0}.ordercard h3{margin:0 0 5px;font-size:16px}.orderactions{display:flex;gap:5px}.orderactions button{flex:1}.section-title{font-size:14px;color:#aab7c0;margin:12px 0 6px}.total{font-size:21px;font-weight:bold;padding:12px 0}
+
+/* Phone-first ordering layout */
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px}
+header h1{font-size:18px}header small{display:block;margin-top:3px}
+#connectionToggle{margin:0;min-width:44px;padding:9px}
+#connectionPanel{margin-top:12px}
+#appNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 12px}
+#appNav button{margin:0;padding:10px 4px;font-size:13px;min-height:48px;background:#293d49}
+#appNav button.active{background:#286787;outline:2px solid #79b9d8}
+#newOrderPanel{margin-bottom:8px}
+#newOrderPanel h3,#productsPanel h3{font-size:15px;margin:5px 0 9px}
+#productsPanel{padding-bottom:90px}
+#category{display:none}
+#categoryTabs{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;padding:3px 2px 11px;margin:0 -2px 5px;scrollbar-width:thin}
+#categoryTabs button{flex:0 0 auto;margin:0;min-height:40px;padding:9px 14px;background:#43535e}
+#categoryTabs button.active{background:#286787;outline:2px solid #79b9d8}
+#products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#products .product{min-height:76px;margin:0;padding:11px;text-align:left;white-space:normal;line-height:1.35}
+#products .product small{display:block;margin-top:4px}
+#floatingOrderBar{position:fixed;z-index:5;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:740px;margin:auto;background:#203644;border:1px solid #527184;border-radius:15px;box-shadow:0 5px 22px #0009;padding:10px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#floatingOrderBar.hide{display:none}
+#floatingOrderBar .barMeta{min-width:0}
+#floatingOrderBar .barTitle{font-weight:bold;font-size:14px}
+#floatingOrderBar .barTotal{font-size:13px;color:#d3e1e8;margin-top:3px}
+#floatingOrderBar button{margin:0;min-width:112px;background:#286787}
+#cartPanel{margin-bottom:90px}
+#ordersPanel{margin-top:10px}
+#ordersPanel>h2{font-size:18px}
+#newOrder{margin-top:8px}
+body{padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:360px){.wrap{padding:8px}.panel{padding:10px}#products{gap:6px}#products .product{padding:9px;font-size:14px}#appNav button{font-size:12px}}
 </style></head><body>
-<header><h1>Restaurante Aroma's · Pedidos</h1><small>Conectado al POS de la computadora</small></header>
+<header><div><h1>Restaurante Aroma's</h1><small id="connectionLabel">Pedidos · Conectando...</small></div><button id="connectionToggle" class="secondary" aria-label="Conexión" title="Conexión">⚙</button></header>
 <div class="wrap">
-<section class="panel"><h2>Acerca de Aromas POS</h2><p class="muted" id="appVersion">Versión instalada: consultando...</p><button id="checkUpdates" class="secondary" style="width:100%">Buscar actualizaciones</button><button id="downloadUpdate" class="good hide" style="width:100%">Descargar actualización</button><div id="updateStatus" class="status">Puede comprobar si hay una versión nueva.</div></section>
-<section class="panel">
-<h2>Conexión con la computadora</h2>
+<section class="panel" id="connectionPanel"><h2>Conexión con la computadora</h2>
+<p class="muted">Conecte este teléfono con la computadora donde funciona Aromas POS.</p>
 <input id="address" placeholder="Dirección del PC, ej. http://192.168.1.10:38741">
 <input id="token" placeholder="Código de vinculación">
 <button id="connect" class="good" style="width:100%">Conectar / actualizar</button>
 <div id="status" class="status">Introduzca la dirección y el código que aparecen en la pestaña Dispositivos del POS.</div>
-</section>
+<hr style="border-color:#34444f;margin:16px 0">
+<h2>Acerca de Aromas POS</h2><p class="muted" id="appVersion">Versión instalada: consultando...</p><button id="checkUpdates" class="secondary" style="width:100%">Buscar actualizaciones</button><button id="downloadUpdate" class="good hide" style="width:100%">Descargar actualización</button><div id="updateStatus" class="status">Puede comprobar si hay una versión nueva.</div></section>
+
 <div id="app" class="hide">
+<nav id="appNav" aria-label="Navegación principal">
+<button type="button" data-main-view="new" class="active">Nuevo pedido</button>
+<button type="button" data-main-view="active">Pedidos activos</button>
+<button type="button" data-main-view="history">Historial</button>
+</nav>
 <section class="panel" id="ordersPanel">
 <h2>Gestión de pedidos</h2>
 <div class="row"><button class="filter active" data-order-filter="all">Pedidos existentes</button><button class="filter" data-order-filter="pending">Pendientes</button></div>
@@ -31,7 +68,7 @@
 </section>
 <section class="panel hide" id="productsPanel"><h3>2. Agregar productos</h3>
 <input id="search" placeholder="Buscar producto...">
-<select id="category"></select>
+<select id="category"></select><div id="categoryTabs" aria-label="Categorías de productos"></div>
 <div id="products"></div>
 <button id="temporary" class="secondary" style="width:100%">+ Artículo temporal</button>
 </section>
@@ -40,12 +77,30 @@
 <button id="clear" class="secondary" style="width:100%">Vaciar pedido</button></section>
 
 </div></div>
+<div id="floatingOrderBar" class="hide" role="button" aria-label="Ver pedido">
+<div class="barMeta"><div class="barTitle" id="barItems">Mi pedido · 0 productos</div><div class="barTotal" id="barTotal">Gs. 0</div></div>
+<button type="button" id="openCart">Ver pedido</button>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 let products=[],orders=[],tables={interior:[],exterior:[]},cart=[],editingId=null,connected=false;
-let orderFilter='all';
-function showOrderEditor(){ $('newOrderPanel').classList.remove('hide');$('productsPanel').classList.remove('hide');$('cartPanel').classList.remove('hide');$('ordersPanel').classList.add('hide');window.scrollTo({top:0,behavior:'smooth'}); }
-function showOrderList(){ $('newOrderPanel').classList.add('hide');$('productsPanel').classList.add('hide');$('cartPanel').classList.add('hide');$('ordersPanel').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'}); }
+let orderFilter='all',currentCategory='Todas',mainView='active',cartVisible=false;
+function setMainView(view){
+ mainView=view;cartVisible=false;
+ $('newOrderPanel').classList.add('hide');$('productsPanel').classList.add('hide');$('cartPanel').classList.add('hide');
+ $('ordersPanel').classList.toggle('hide',view==='new');
+ $('floatingOrderBar').classList.add('hide');
+ document.querySelectorAll('[data-main-view]').forEach(b=>b.classList.toggle('active',b.dataset.mainView===view));
+ if(view==='new'){showOrderEditor();return;}
+ orderFilter=view==='history'?'history':'active';renderOrders();window.scrollTo({top:0,behavior:'smooth'});
+}
+function showOrderEditor(){
+ $('newOrderPanel').classList.remove('hide');$('productsPanel').classList.remove('hide');$('cartPanel').classList.add('hide');$('ordersPanel').classList.add('hide');
+ $('floatingOrderBar').classList.remove('hide');cartVisible=false;window.scrollTo({top:0,behavior:'smooth'});
+}
+function showOrderList(){setMainView('active');}
+function showCart(){if(!cart.length){alert('Agregue productos para ver el pedido.');return;}cartVisible=true;$('cartPanel').classList.remove('hide');window.scrollTo({top:$('cartPanel').offsetTop-12,behavior:'smooth'});}
+function hideCart(){cartVisible=false;$('cartPanel').classList.add('hide');window.scrollTo({top:0,behavior:'smooth'});}
 function startNewOrder(){editingId=null;cart=[];$('type').value='Interior';$('customer').value='';$('orderNote').value='';renderTables();renderCart();$('cartTitle').textContent='Nuevo pedido';showOrderEditor();}
 const money=n=>'Gs. '+Number(n||0).toLocaleString('es-PY');
 function setStatus(t){$('status').textContent=t}
@@ -58,15 +113,20 @@ async function connect(){
  const a=base(),t=$('token').value.trim();
  if(!a.startsWith('http://')||!t){setStatus('Ingrese la dirección completa y el código.');return}
  localStorage.setItem('aromas_address',a);localStorage.setItem('aromas_token',t);setStatus('Conectando...');
- try{await refreshData();connected=true;$('app').classList.remove('hide');setStatus('Conectado. '+products.length+' productos disponibles.');}
- catch(e){connected=false;$('app').classList.add('hide');setStatus('No se pudo conectar: '+e.message)}
+ try{await refreshData();connected=true;$('app').classList.remove('hide');$('connectionPanel').classList.add('hide');$('connectionLabel').textContent='Conectado al POS';$('floatingOrderBar').classList.add('hide');setMainView('active');setStatus('Conectado. '+products.length+' productos disponibles.');}
+ catch(e){connected=false;$('app').classList.add('hide');$('connectionPanel').classList.remove('hide');$('connectionLabel').textContent='Sin conexión';setStatus('No se pudo conectar: '+e.message)}
 }
 async function refreshData(){
  const data=await api('/api/bootstrap');products=data.products||[];orders=data.orders||[];tables=data.tables||{interior:[],exterior:[]};
  renderCategories();renderTables();renderProducts();renderOrders();renderCart();
 }
 function renderCategories(){
- const cats=['Todas',...new Set(products.map(p=>p.cat).filter(Boolean))];$('category').innerHTML=cats.map(c=>'<option>'+esc(c)+'</option>').join('');
+ const cats=['Todas',...new Set(products.map(p=>p.cat).filter(Boolean))];
+ if(!cats.includes(currentCategory))currentCategory='Todas';
+ $('category').innerHTML=cats.map(c=>'<option>'+esc(c)+'</option>').join('');
+ $('category').value=currentCategory;
+ $('categoryTabs').innerHTML=cats.map(c=>'<button type="button" class="'+(c===currentCategory?'active':'')+'" data-category="'+esc(c)+'">'+esc(c)+'</button>').join('');
+ document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{currentCategory=b.dataset.category;$('category').value=currentCategory;renderCategories();renderProducts();});
 }
 function renderTables(){
  const type=$('type').value,arr=type==='Exterior'?tables.exterior:tables.interior;
@@ -76,7 +136,7 @@ function renderTables(){
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderProducts(){
- const q=$('search').value.toLowerCase(),cat=$('category').value;
+ const q=$('search').value.toLowerCase(),cat=currentCategory;
  const list=products.filter(p=>p.available!==false&&(cat==='Todas'||p.cat===cat)&&p.name.toLowerCase().includes(q));
  $('products').innerHTML=list.map(p=>'<button class="product" data-id="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><br><small>'+esc(p.cat)+' · '+money(p.price)+'</small></button>').join('')||'<p class="muted">No se encontraron productos.</p>';
  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>addProduct(b.dataset.id));
@@ -90,6 +150,8 @@ function addProduct(id){
 function renderCart(){
  $('cart').innerHTML=cart.map((x,i)=>'<div class="cartitem"><b>'+esc(x.name)+'</b> <small>'+money(x.price)+' c/u</small><div class="row"><button data-minus="'+i+'" class="secondary">−</button><b style="text-align:center">'+x.qty+'</b><button data-plus="'+i+'" class="secondary">+</button><button data-remove="'+i+'" class="danger">Quitar</button></div><input data-note="'+i+'" placeholder="Nota del producto" value="'+esc(x.note||'')+'"></div>').join('')||'<p class="muted">Seleccione productos para comenzar.</p>';
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);$('total').textContent='TOTAL: '+money(total);
+ const qty=cart.reduce((s,x)=>s+x.qty,0);$('barItems').textContent='Mi pedido · '+qty+' '+(qty===1?'producto':'productos');$('barTotal').textContent=money(total);
+ $('floatingOrderBar').classList.toggle('hide',mainView!=='new' || !connected);
  $('cartTitle').textContent=editingId?'Editar pedido #'+(orders.find(o=>o.id===editingId)?.no||''):'Nuevo pedido';
  $('send').textContent=editingId?'Guardar cambios en el pedido':'Enviar pedido a la computadora';
  document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{const i=+b.dataset.minus;if(cart[i].qty<=1)cart.splice(i,1);else cart[i].qty--;renderCart()});
@@ -104,7 +166,14 @@ function temporaryItem(){
  cart.push({productId:'manual_'+crypto.randomUUID(),name:name.trim(),cat:'Otros',price,qty:1,note:'',temporary:true});renderCart();
 }
 function renderOrders(){
- const list=orders.filter(o=>orderFilter==='pending'?String(o.status||'Pendiente')==='Pendiente':true);
+ const finished=['entregado','pagado','completado','completada','cancelado','cancelada','anulado','anulada','cerrado','cerrada'];
+ const list=orders.filter(o=>{
+  const st=String(o.status||'Pendiente').trim().toLowerCase();
+  if(orderFilter==='pending')return st==='pendiente';
+  if(orderFilter==='history')return finished.includes(st);
+  if(orderFilter==='active')return !finished.includes(st);
+  return true;
+ });
  $('orders').innerHTML=list.map(o=>'<div class="ordercard"><h3>Pedido #'+esc(o.no)+' · '+esc(o.table)+' · '+money(o.total)+'</h3><small>'+esc(o.customer||'Sin nombre')+' · '+esc(o.status||'Pendiente')+'</small><div class="orderactions"><button data-order="'+esc(o.id)+'" class="good">Abrir pedido</button><button data-delete-order="'+esc(o.id)+'" class="danger">Eliminar</button></div></div>').join('')||'<p class="muted">No hay pedidos en esta sección.</p>';
  document.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>openOrder(b.dataset.order));
  document.querySelectorAll('[data-delete-order]').forEach(b=>b.onclick=()=>deleteOrder(b.dataset.deleteOrder));
@@ -136,18 +205,22 @@ async function sendOrder(){
   const path=editingId?'/api/orders/'+encodeURIComponent(editingId)+'/update':'/api/orders';
   const result=await api(path,'POST',payload);
   alert(editingId?'Pedido actualizado en la computadora.':'Pedido recibido por la computadora. Número #'+(result.no||''));
-  cart=[];editingId=null;$('customer').value='';$('orderNote').value='';await refreshData();showOrderList();
+  cart=[];editingId=null;$('customer').value='';$('orderNote').value='';await refreshData();setMainView('active');
  }catch(e){alert('No se pudo enviar el pedido: '+e.message)}
  finally{$('send').disabled=false}
 }
 $('connect').onclick=connect;$('refresh').onclick=()=>refreshData().catch(e=>setStatus(e.message));
+$('connectionToggle').onclick=()=>{$('connectionPanel').classList.toggle('hide');window.scrollTo({top:0,behavior:'smooth'});};
+document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>{if(b.dataset.mainView==='new')startNewOrder();else setMainView(b.dataset.mainView);});
+$('openCart').onclick=showCart;
 $('newOrder').onclick=startNewOrder;$('backOrders').onclick=()=>{cart=[];editingId=null;renderCart();showOrderList()};
-$('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').onclick=()=>{cart=[];editingId=null;renderCart();showOrderList()};
+$('temporary').onclick=temporaryItem;$('send').onclick=sendOrder;$('clear').onclick=()=>{cart=[];editingId=null;renderCart();hideCart();};
 $('type').onchange=renderTables;$('category').onchange=renderProducts;$('search').oninput=renderProducts;
+$('connectionPanel').classList.remove('hide');
 $('address').value=localStorage.getItem('aromas_address')||'';$('token').value=localStorage.getItem('aromas_token')||'';
 if($('address').value&&$('token').value)connect();
 
-let installedVersion='1.1.0',latestApkUrl='';
+let installedVersion='1.2.0',latestApkUrl='';
 function versionParts(v){return String(v||'0').replace(/^android-v/i,'').replace(/^v/i,'').split(/[.+-]/).map(n=>parseInt(n,10)||0)}
 function compareVersions(a,b){
  const x=versionParts(a),y=versionParts(b);
