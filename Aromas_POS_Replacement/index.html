@@ -8,7 +8,7 @@
 <section id="productos" class="hidden"><div class="panel"><h2>Administrar productos</h2><div class="row"><input id="pName" placeholder="Nombre del producto"><select id="pCat"></select><input id="pPrice" type="number" min="0" placeholder="Precio Gs."><button id="addProduct">Agregar producto</button></div><p class="muted">Puede editar precio, categoría, nombre y disponibilidad. Los cambios se guardan automáticamente.</p><input id="productSearch" placeholder="Filtrar productos"><div id="productTable"></div></div></section>
 <section id="caja" class="hidden"><div class="panel"><h2>Resumen de caja</h2><div class="row"><div><label>Desde</label><input type="date" id="dateFrom"></div><div><label>Hasta</label><input type="date" id="dateTo"></div><button id="refreshCash">Actualizar</button></div><div id="cashSummary"></div></div></section>
 <section id="datos" class="hidden"><div class="panel"><h2>Respaldo y datos</h2><p>Los pedidos y productos se guardan en este navegador de Windows. Descargue copias de seguridad regularmente.</p><div class="actions"><button id="backup">Descargar respaldo JSON</button><label class="secondary" style="padding:9px 12px;border-radius:7px;cursor:pointer">Restaurar respaldo <input type="file" id="restore" accept="application/json" style="display:none"></label><button class="secondary" id="exportCsv">Exportar productos CSV</button></div><p class="note">No borre los datos del navegador ni use otro perfil de Edge sin restaurar primero su respaldo.</p><p id="dataInfo" class="muted"></p></div></section>
-<section id="dispositivos" class="hidden"><div class="panel"><h2>Conexión con Android</h2><p>Conecte el teléfono o tablet a la misma red Wi-Fi que esta computadora. Mantenga Aroma's POS abierto para recibir pedidos.</p><div id="networkStatus" class="note">Iniciando servicio local...</div><label>Dirección del PC</label><div id="networkAddresses" class="muted">Buscando dirección de red...</div><label>Puerto</label><b>38741</b><label>Código de vinculación</label><div class="row"><input id="networkToken" readonly value="Cargando..."><button type="button" class="secondary fit" id="copyNetworkToken">Copiar código</button></div><p class="muted">Use esta dirección y este código para vincular la aplicación Android. El código solo permite acceso a dispositivos que usted vincule.</p></div></section></main><script>
+<section id="dispositivos" class="hidden"><div class="panel"><h2>Conexión con Android</h2><p>Conecte el teléfono y esta computadora a la misma red Wi-Fi. Abra Aroma's POS en ambos dispositivos.</p><div id="networkStatus" class="note">Iniciando servicio local...</div><label>Red / dirección del PC</label><select id="networkAddressSelect"></select><div id="networkAddresses" class="muted">Buscando dirección de red...</div><label>Escanee este código QR desde la aplicación Android</label><div style="display:flex;justify-content:center;align-items:center;min-height:250px;background:#fff;border-radius:10px;padding:10px;margin:10px 0"><img id="networkQrImage" alt="Código QR para vincular Android" style="width:230px;height:230px;object-fit:contain" /></div><div id="networkQrStatus" class="muted">Preparando código QR...</div><label>Puerto</label><b>38741</b><label>Código de vinculación (alternativo)</label><div class="row"><input id="networkToken" readonly value="Cargando..."><button type="button" class="secondary fit" id="copyNetworkToken">Copiar código</button></div><p class="muted">El QR contiene la dirección local y el código de vinculación. Solo funciona dentro de la red local.</p></div></section></main><script>
 let posToastTimer=null;
 function showPosMessage(message){let toast=document.getElementById('posToast');if(!toast){toast=document.createElement('div');toast.id='posToast';toast.setAttribute('role','alert');toast.setAttribute('aria-live','assertive');document.body.appendChild(toast);}toast.textContent=String(message);toast.classList.add('show');clearTimeout(posToastTimer);posToastTimer=setTimeout(()=>toast.classList.remove('show'),4500);}
 
@@ -1047,10 +1047,33 @@ if (window.aromasNetwork) {
     networkInfo.textContent = info.running
       ? 'Servicio activo. El PC está listo para recibir pedidos.'
       : "El servicio de red no está disponible. Reinicie Aroma's POS.";
+    const addresses = info.addresses || [];
     document.getElementById('networkAddresses').textContent =
-      (info.addresses || []).length ? info.addresses.map(ip => 'http://' + ip + ':' + info.port).join(' · ') : 'No se detectó una conexión Wi-Fi o Ethernet.';
+      addresses.length ? addresses.map(ip => 'http://' + ip + ':' + info.port).join(' · ') : 'No se detectó una conexión Wi-Fi o Ethernet.';
     document.getElementById('networkToken').value = info.token || '';
+    const select = document.getElementById('networkAddressSelect');
+    const previous = select.value;
+    if (select.options.length !== addresses.length || addresses.some((ip, i) => select.options[i]?.value !== ip)) {
+      select.innerHTML = addresses.map(ip => '<option value="' + esc(ip) + '">' + esc(ip) + '</option>').join('');
+      if (addresses.includes(previous)) select.value = previous;
+    }
+    createPairingQr();
   }
+  async function createPairingQr() {
+    const ip = document.getElementById('networkAddressSelect').value;
+    const status = document.getElementById('networkQrStatus');
+    const image = document.getElementById('networkQrImage');
+    if (!ip) { image.removeAttribute('src'); status.textContent = 'No hay una dirección de red disponible.'; return; }
+    status.textContent = 'Generando código QR...';
+    try {
+      image.src = await window.aromasNetwork.createPairingQr(ip);
+      status.textContent = 'Listo para escanear. Si no conecta, pruebe otra dirección de red.';
+    } catch (error) {
+      image.removeAttribute('src');
+      status.textContent = 'No se pudo generar el QR: ' + (error.message || 'Error');
+    }
+  }
+  document.getElementById('networkAddressSelect').onchange = createPairingQr;
   window.aromasNetwork.onInfo(showNetworkInfo);
   window.aromasNetwork.getInfo().then(showNetworkInfo).catch(() => {});
   document.getElementById('copyNetworkToken').onclick = () => {
