@@ -5,6 +5,7 @@ const os = require('os');
 const http = require('http');
 const crypto = require('crypto');
 const { autoUpdater } = require('electron-updater');
+const QRCode = require('qrcode');
 
 let mainWindow;
 let networkServer;
@@ -25,6 +26,12 @@ autoUpdater.on('update-downloaded',info=>sendUpdateStatus({status:'downloaded',v
 autoUpdater.on('error',err=>sendUpdateStatus({status:'error',message:err.message}));
 
 ipcMain.handle('aromas-network:info', () => getNetworkInfo());
+ipcMain.handle('aromas-network:pairing-qr', async (_event, ip) => {
+  const allowed = getLanAddresses();
+  if (typeof ip !== 'string' || !allowed.includes(ip)) throw new Error('Dirección de red no válida');
+  const payload = JSON.stringify({ type: 'aromas-pos-pair', version: 1, address: 'http://' + ip + ':38741', token: networkToken });
+  return QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 2, width: 280 });
+});
 
 ipcMain.handle('aromas-updates:check',async()=>{
   if(!app.isPackaged) return {status:'development'};
