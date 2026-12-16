@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('aromasUpdates', {
 });
 contextBridge.exposeInMainWorld('aromasNetwork', {
   getInfo: () => ipcRenderer.invoke('aromas-network:info'),
+  createPairingQr: (ip) => ipcRenderer.invoke('aromas-network:pairing-qr', ip),
   publishState: (state) => ipcRenderer.send('aromas-network:state', state),
   onInfo: (callback) => {
     const listener = (_event, data) => callback(data);
