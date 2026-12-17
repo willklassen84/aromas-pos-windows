@@ -202,7 +202,7 @@ async function deleteOrder(id){
  catch(e){alert('No se pudo eliminar: '+e.message)}
 }
 function openOrder(id){
- const o=orders.find(x=>x.id===id);if(!o)return;
+ const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
  showOrderEditor();
  editingId=id;cart=(o.items||[]).map(x=>({...x}));$('type').value=o.type||'Interior';renderTables();
  if(o.table){for(let i=0;i<$('table').options.length;i++)if($('table').options[i].value===o.table)$('table').selectedIndex=i;}
