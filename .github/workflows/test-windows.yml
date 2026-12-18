@@ -1,0 +1,37 @@
+name: Test Aroma's POS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'Aromas_POS_Replacement/**'
+      - 'main.js'
+      - 'preload.js'
+      - 'package.json'
+      - 'tests/**'
+      - '.github/workflows/test-windows.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'Aromas_POS_Replacement/**'
+      - 'main.js'
+      - 'preload.js'
+      - 'package.json'
+      - 'tests/**'
+      - '.github/workflows/test-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run automated POS checks
+        run: npm test
