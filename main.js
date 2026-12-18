@@ -13,6 +13,24 @@ let networkToken = '';
 let latestState = { products: [], orders: [], exteriorTables: [] };
 const pendingRequests = new Map();
 
+// Lightweight diagnostics for intermittent Windows input/focus freezes.
+// Logs are kept locally in the app's userData folder and are never uploaded.
+let diagnosticLogPath = null;
+function writeDiagnostic(event, details = {}) {
+  if (!diagnosticLogPath) return;
+  const entry = JSON.stringify({ time: new Date().toISOString(), event, ...details }) + '\n';
+  try {
+    if (fs.existsSync(diagnosticLogPath) && fs.statSync(diagnosticLogPath).size > 1024 * 1024) {
+      const previous = diagnosticLogPath + '.1';
+      try { fs.rmSync(previous, { force: true }); } catch (_) {}
+      try { fs.renameSync(diagnosticLogPath, previous); } catch (_) {}
+    }
+    fs.appendFile(diagnosticLogPath, entry, 'utf8', () => {});
+  } catch (error) {
+    console.error('Aromas diagnostics write failed:', error);
+  }
+}
+
 function sendUpdateStatus(data){
   if(mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('aromas-update-status', data);
 }
@@ -175,6 +193,30 @@ function startNetworkServer(){
   networkServer.listen(38741, '0.0.0.0', sendNetworkInfo);
 }
 
+function attachWindowDiagnostics(window, label = 'main') {
+  const contents = window.webContents;
+  window.on('focus', () => writeDiagnostic('window-focus', { label }));
+  window.on('blur', () => writeDiagnostic('window-blur', { label }));
+  window.on('show', () => writeDiagnostic('window-show', { label }));
+  window.on('hide', () => writeDiagnostic('window-hide', { label }));
+  contents.on('did-start-loading', () => writeDiagnostic('renderer-load-start', { label }));
+  contents.on('did-finish-load', () => writeDiagnostic('renderer-load-finish', { label }));
+  contents.on('unresponsive', () => writeDiagnostic('renderer-unresponsive', { label }));
+  contents.on('responsive', () => writeDiagnostic('renderer-responsive', { label }));
+  contents.on('render-process-gone', (_event, info) => writeDiagnostic('renderer-process-gone', {
+    label, reason: info.reason, exitCode: info.exitCode
+  }));
+  contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => writeDiagnostic('renderer-load-failed', {
+    label, code, description, url, isMainFrame
+  }));
+  contents.on('console-message', (_event, details) => {
+    if (details.level >= 2) writeDiagnostic('renderer-console-error', {
+      label, level: details.level, message: String(details.message || '').slice(0, 500),
+      line: details.lineNumber
+    });
+  });
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -191,6 +233,7 @@ function createWindow() {
       sandbox: true
     }
   });
+  attachWindowDiagnostics(mainWindow, 'main');
   mainWindow.webContents.setWindowOpenHandler(() => ({
     action: 'allow',
     overrideBrowserWindowOptions: {
@@ -201,7 +244,10 @@ function createWindow() {
     }
   }));
   mainWindow.webContents.on('did-create-window', childWindow => {
+    attachWindowDiagnostics(childWindow, 'print-or-child');
+    writeDiagnostic('child-window-created');
     childWindow.on('closed', () => {
+      writeDiagnostic('child-window-closed');
       if (mainWindow && !mainWindow.isDestroyed()) {
         if (mainWindow.isMinimized()) mainWindow.restore();
         mainWindow.show();
@@ -214,6 +260,8 @@ function createWindow() {
   mainWindow.on('closed',()=>{mainWindow=null;});
 }
 app.whenReady().then(() => {
+  diagnosticLogPath = path.join(app.getPath('userData'), 'diagnostics.log');
+  writeDiagnostic('app-start', { version: app.getVersion(), platform: process.platform });
   app.setAppUserModelId('com.aromas.pos');
   startNetworkServer();
   createWindow();
@@ -222,6 +270,7 @@ app.whenReady().then(() => {
   });
 });
 app.on('before-quit', () => {
+  writeDiagnostic('app-before-quit');
   for (const pending of pendingRequests.values()) {
     clearTimeout(pending.timer);
     pending.reject(new Error('Windows POS is closing'));
