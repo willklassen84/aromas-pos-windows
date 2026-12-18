@@ -200,6 +200,16 @@ function createWindow() {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
     }
   }));
+  mainWindow.webContents.on('did-create-window', childWindow => {
+    childWindow.on('closed', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.webContents.focus();
+      }
+    });
+  });
   mainWindow.loadFile(path.join(__dirname, 'Aromas_POS_Replacement', 'index.html'));
   mainWindow.on('closed',()=>{mainWindow=null;});
 }
