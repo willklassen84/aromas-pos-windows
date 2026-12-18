@@ -1,0 +1,56 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+
+test('Electron main and preload scripts have valid JavaScript syntax', () => {
+  assert.doesNotThrow(() => new vm.Script(read('main.js'), { filename: 'main.js' }));
+  assert.doesNotThrow(() => new vm.Script(read('preload.js'), { filename: 'preload.js' }));
+});
+
+test('all inline application scripts have valid JavaScript syntax', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => !/\bsrc\s*=/.test(match[1]));
+  assert.ok(scripts.length > 0, 'Expected at least one inline application script');
+  scripts.forEach((match, index) => {
+    assert.doesNotThrow(
+      () => new vm.Script(match[2], { filename: `index.html inline script ${index + 1}` }),
+      `Inline script ${index + 1} must parse`
+    );
+  });
+});
+
+test('core POS workflows remain present in the Windows application', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  const required = [
+    'function orderPlace()', 'function saveEdit()', 'function addPayment(',
+    'function printTicket(', 'function printFactura(', 'Facturar sin pedido',
+    'function renderCreditAccounts()', 'function renderCash()',
+    'Descargar respaldo JSON', 'Restaurar respaldo'
+  ];
+  for (const marker of required) assert.ok(html.includes(marker), `Missing core feature: ${marker}`);
+});
+
+test('kitchen ticket excludes drink categories and omits the date/time', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  assert.match(html, /kitchen\?o\.items\.filter\(x=>!isDrink\(x\)\)/);
+  assert.match(html, /kitchen\?\x60\$\{esc\(o\.table\)\}/);
+});
+
+test('Electron keeps renderer isolation enabled', () => {
+  const main = read('main.js');
+  assert.match(main, /contextIsolation:\s*true/);
+  assert.match(main, /nodeIntegration:\s*false/);
+  assert.match(main, /sandbox:\s*true/);
+});
+
+test('test command is defined and the packaged app remains independent of test files', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts.test, 'node --test');
+  assert.ok(!pkg.build.files.some((entry) => entry.includes('tests')));
+});
