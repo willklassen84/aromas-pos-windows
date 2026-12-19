@@ -87,7 +87,7 @@ test('invoice archive and printout contain no invoice numbering or timbrado feat
 
 test('factura copies print lower with separate offsets for the third copy', () => {
   const html = read('Aromas_POS_Replacement/index.html');
-  assert.ok(html.includes("copyIndex===0?3:copyIndex===1?4:5"));
+  assert.ok(html.includes("copyIndex===0?3.25:copyIndex===1?4.5:6"));
 });
 
 test('facturas automatically save or update customer records without duplicates', () => {
