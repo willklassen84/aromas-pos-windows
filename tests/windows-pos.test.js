@@ -83,5 +83,5 @@ test('invoice archive supports search and persistent sequential invoice numbers 
 
 test('factura copies print lower with separate offsets for the third copy', () => {
   const html = read('Aromas_POS_Replacement/index.html');
-  assert.ok(html.includes("copyIndex===0?3:copyIndex===1?4:3"));
+  assert.ok(html.includes("copyIndex===0?3:copyIndex===1?4:5"));
 });
