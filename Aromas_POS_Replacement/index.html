@@ -531,7 +531,7 @@ let invoiceSettings = JSON.parse(localStorage.getItem('aromas_invoice_settings')
 };
 function saveInvoices(){localStorage.setItem('aromas_invoices',JSON.stringify(invoices));}
 function saveInvoiceSettings(){localStorage.setItem('aromas_invoice_settings',JSON.stringify(invoiceSettings));}
-function nextInvoiceNo(){const configured=Number(invoiceSettings.nextNumber);return Number.isSafeInteger(configured)&&configured>0?configured:Math.max(0,...invoices.map(x=>Number(x.number)||0))+1;}
+function nextInvoiceNo(){const lastUsed=Math.max(0,...invoices.map(x=>Number(x.number)||0));const configured=Number(invoiceSettings.nextNumber);return Math.max(lastUsed+1,Number.isSafeInteger(configured)&&configured>0?configured:1);}
 function renderInvoices(){
  const box=document.getElementById('invoiceArchive');if(!box)return;
  const search=(document.getElementById('invoiceSearch')?.value||'').trim().toLocaleLowerCase();
@@ -764,7 +764,7 @@ function addCustomerCreditPanel(){
  const invoicePanel=document.createElement('div');invoicePanel.className='panel';invoicePanel.innerHTML='<h2>Facturación</h2><p class="muted">Emita una factura independiente o desde un pedido. Las facturas impresas quedan archivadas aquí.</p><div class="row"><div><label>Próximo número de factura</label><input id="invoiceNextNumber" type="number" min="1" step="1"></div><div><label>Timbrado (solo para guardar)</label><input id="invoiceTimbrado" type="text" maxlength="40" placeholder="Número de timbrado"></div></div><div class="actions"><button type="button" class="secondary" id="saveInvoiceSettings">Guardar numeración</button><button type="button" id="newStandaloneInvoice">Facturar sin pedido</button></div><label for="invoiceSearch">Buscar facturas archivadas</label><input id="invoiceSearch" type="search" placeholder="Número, cliente, RUC/CI, pedido o fecha"><div id="invoiceArchive"></div>';section.appendChild(invoicePanel);
  document.getElementById('invoiceNextNumber').value=nextInvoiceNo();
  document.getElementById('invoiceTimbrado').value=invoiceSettings.timbrado||'';
- document.getElementById('saveInvoiceSettings').onclick=()=>{const n=Number(document.getElementById('invoiceNextNumber').value);if(!Number.isSafeInteger(n)||n<1)return showPosMessage('Ingrese un próximo número de factura válido.');invoiceSettings.nextNumber=n;invoiceSettings.timbrado=document.getElementById('invoiceTimbrado').value.trim();saveInvoiceSettings();showPosMessage('Numeración y timbrado guardados.');};
+ document.getElementById('saveInvoiceSettings').onclick=()=>{const n=Number(document.getElementById('invoiceNextNumber').value);if(!Number.isSafeInteger(n)||n<1)return showPosMessage('Ingrese un próximo número de factura válido.');invoiceSettings.nextNumber=Math.max(n,Math.max(0,...invoices.map(x=>Number(x.number)||0))+1);invoiceSettings.timbrado=document.getElementById('invoiceTimbrado').value.trim();saveInvoiceSettings();document.getElementById('invoiceNextNumber').value=invoiceSettings.nextNumber;showPosMessage('Numeración y timbrado guardados.');};
  document.getElementById('invoiceSearch').addEventListener('input',renderInvoices);
  document.getElementById('newStandaloneInvoice').onclick=()=>printFactura(null);
  renderInvoices();
