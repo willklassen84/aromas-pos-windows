@@ -74,7 +74,7 @@ test('invoice archive and printout contain no invoice numbering or timbrado feat
   assert.ok(html.includes('invoiceSearch'));
   assert.ok(!html.includes('invoiceNextNumber'));
   assert.ok(!html.includes('invoiceTimbrado'));
-  assert.ok(!html.includes('aromas_invoice_settings'));
+  assert.match(html, /localStorage\.removeItem\('aromas_invoice_settings'\)/);\n  assert.doesNotMatch(html, /localStorage\.(?:getItem|setItem)\('aromas_invoice_settings'/);
   assert.ok(!html.includes('invoiceSettings'));
   assert.ok(!html.includes('invoiceNo'));
   assert.match(html, /function removeInvoiceNumbering/);
@@ -86,4 +86,14 @@ test('invoice archive and printout contain no invoice numbering or timbrado feat
 test('factura copies print lower with separate offsets for the third copy', () => {
   const html = read('Aromas_POS_Replacement/index.html');
   assert.ok(html.includes("copyIndex===0?3:copyIndex===1?4:5"));
+});
+
+test('facturas automatically save or update customer records without duplicates', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  assert.match(html, /function saveFacturaCustomer\(data\)/);
+  assert.match(html, /customers\.find\(x=>String\(x\.document\|\|''\)/);
+  assert.match(html, /const savedCustomer=saveFacturaCustomer\(invoiceCustomer\)/);
+  assert.match(html, /if\(savedCustomer&&id\)\{o\.customerId=savedCustomer\.id;persist\(\);\}/);
+  assert.match(html, /renderCustomers\(\)/);
+  assert.match(html, /renderCustomerSelect\(\)/);
 });
