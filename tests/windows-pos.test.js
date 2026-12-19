@@ -54,3 +54,17 @@ test('test command is defined and the packaged app remains independent of test f
   assert.equal(pkg.scripts.test, 'node --test');
   assert.ok(!pkg.build.files.some((entry) => entry.includes('tests')));
 });
+
+test('diagnostics monitor renderer health without recording field contents', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  const main = read('main.js');
+  const preload = read('preload.js');
+  assert.ok(html.includes('field-focus'));
+  assert.ok(html.includes('field-input'));
+  assert.ok(html.includes('renderer-heartbeat'));
+  assert.ok(html.includes('Ejecutar autodiagnóstico'));
+  assert.ok(main.includes("aromas-diagnostics:export"));
+  assert.ok(main.includes("renderer-heartbeat-missed"));
+  assert.ok(preload.includes('aromasDiagnostics'));
+  assert.ok(!html.includes('event.target.value, screen'));
+});
