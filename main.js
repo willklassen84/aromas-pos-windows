@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -16,6 +16,8 @@ const pendingRequests = new Map();
 // Lightweight diagnostics for intermittent Windows input/focus freezes.
 // Logs are kept locally in the app's userData folder and are never uploaded.
 let diagnosticLogPath = null;
+let lastRendererHeartbeat = 0;
+let heartbeatWarningWritten = false;
 function writeDiagnostic(event, details = {}) {
   if (!diagnosticLogPath) return;
   const entry = JSON.stringify({ time: new Date().toISOString(), event, ...details }) + '\n';
@@ -43,6 +45,57 @@ autoUpdater.on('download-progress',p=>sendUpdateStatus({status:'downloading',per
 autoUpdater.on('update-downloaded',info=>sendUpdateStatus({status:'downloaded',version:info.version}));
 autoUpdater.on('error',err=>sendUpdateStatus({status:'error',message:err.message}));
 
+ipcMain.on('aromas-diagnostics:event', (_event, data = {}) => {
+  const allowed = ['event', 'fieldId', 'fieldType', 'tag', 'screen', 'detail', 'count'];
+  const safe = {};
+  for (const key of allowed) {
+    if (data[key] !== undefined) safe[key] = String(data[key]).slice(0, 160);
+  }
+  writeDiagnostic('renderer-' + String(data.event || 'event').slice(0, 80), safe);
+});
+ipcMain.on('aromas-diagnostics:heartbeat', (_event, data = {}) => {
+  const now = Date.now();
+  if (lastRendererHeartbeat) {
+    const gapMs = now - lastRendererHeartbeat;
+    if (gapMs > 10000) writeDiagnostic('renderer-heartbeat-gap', {
+      gapMs, fieldId: String(data.fieldId || '').slice(0, 100),
+      screen: String(data.screen || '').slice(0, 80)
+    });
+  }
+  lastRendererHeartbeat = now;
+  heartbeatWarningWritten = false;
+});
+ipcMain.handle('aromas-diagnostics:export', async () => {
+  const previousPath = diagnosticLogPath + '.1';
+  let previous = '';
+  let current = '';
+  try { previous = fs.readFileSync(previousPath, 'utf8'); } catch (_) {}
+  try { current = fs.readFileSync(diagnosticLogPath, 'utf8'); } catch (_) {}
+  const report = [
+    'AROMAS POS DIAGNOSTIC REPORT',
+    'Generated: ' + new Date().toISOString(),
+    'App version: ' + app.getVersion(),
+    'Platform: ' + process.platform + ' ' + os.release(),
+    'Architecture: ' + process.arch,
+    'Electron: ' + process.versions.electron,
+    'Chrome: ' + process.versions.chrome,
+    'Node: ' + process.versions.node,
+    'Renderer heartbeat: ' + (lastRendererHeartbeat ? new Date(lastRendererHeartbeat).toISOString() : 'not received'),
+    '',
+    '--- PREVIOUS LOG ---',
+    previous,
+    '--- CURRENT LOG ---',
+    current
+  ].join('\n');
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Guardar informe de diagnóstico',
+    defaultPath: path.join(app.getPath('documents'), 'Aromas-POS-diagnostico-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt'),
+    filters: [{ name: 'Informe de texto', extensions: ['txt'] }]
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  fs.writeFileSync(result.filePath, report, 'utf8');
+  return { canceled: false, path: result.filePath };
+});
 ipcMain.handle('aromas-network:info', () => getNetworkInfo());
 ipcMain.handle('aromas-network:pairing-qr', async (_event, ip) => {
   const allowed = getLanAddresses();
@@ -262,6 +315,15 @@ function createWindow() {
 app.whenReady().then(() => {
   diagnosticLogPath = path.join(app.getPath('userData'), 'diagnostics.log');
   writeDiagnostic('app-start', { version: app.getVersion(), platform: process.platform });
+  setInterval(() => {
+    if (lastRendererHeartbeat && Date.now() - lastRendererHeartbeat > 12000 && !heartbeatWarningWritten) {
+      heartbeatWarningWritten = true;
+      writeDiagnostic('renderer-heartbeat-missed', {
+        gapMs: Date.now() - lastRendererHeartbeat,
+        note: 'Renderer stopped sending health checks; possible UI freeze or blocked event loop'
+      });
+    }
+  }, 5000).unref();
   app.setAppUserModelId('com.aromas.pos');
   startNetworkServer();
   createWindow();
