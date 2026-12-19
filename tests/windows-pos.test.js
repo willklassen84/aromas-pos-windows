@@ -74,7 +74,8 @@ test('invoice archive and printout contain no invoice numbering or timbrado feat
   assert.ok(html.includes('invoiceSearch'));
   assert.ok(!html.includes('invoiceNextNumber'));
   assert.ok(!html.includes('invoiceTimbrado'));
-  assert.match(html, /localStorage\.removeItem\('aromas_invoice_settings'\)/);\n  assert.doesNotMatch(html, /localStorage\.(?:getItem|setItem)\('aromas_invoice_settings'/);
+  assert.match(html, /localStorage\.removeItem\('aromas_invoice_settings'\)/);
+  assert.doesNotMatch(html, /localStorage\.(?:getItem|setItem)\('aromas_invoice_settings'/);
   assert.ok(!html.includes('invoiceSettings'));
   assert.ok(!html.includes('invoiceNo'));
   assert.match(html, /function removeInvoiceNumbering/);
