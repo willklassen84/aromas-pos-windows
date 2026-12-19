@@ -68,3 +68,15 @@ test('diagnostics monitor renderer health without recording field contents', () 
   assert.ok(preload.includes('aromasDiagnostics'));
   assert.ok(!html.includes('event.target.value, screen'));
 });
+
+test('invoice archive supports search and persistent sequential invoice numbers with stored-only timbrado', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  assert.ok(html.includes('invoiceSearch'));
+  assert.ok(html.includes('invoiceNextNumber'));
+  assert.ok(html.includes('invoiceTimbrado'));
+  assert.ok(html.includes('aromas_invoice_settings'));
+  assert.match(html, /number:invoiceNumber,timbrado:timbradoSnapshot/);
+  assert.match(html, /invoiceSettings\.nextNumber=invoiceNumber\+1/);
+  assert.match(html, /class="invoiceNo">N\.º '\+invoiceNumber/);
+  assert.ok(!html.includes('Timbrado</div>'));
+});
