@@ -61,7 +61,7 @@ test('diagnostics monitor renderer health without recording field contents', () 
   const preload = read('preload.js');
   assert.ok(html.includes('field-focus'));
   assert.ok(html.includes('field-input'));
-  assert.ok(html.includes('renderer-heartbeat'));
+  assert.ok(html.includes('diag.heartbeat'));
   assert.ok(html.includes('Ejecutar autodiagnóstico'));
   assert.ok(main.includes("aromas-diagnostics:export"));
   assert.ok(main.includes("renderer-heartbeat-missed"));
