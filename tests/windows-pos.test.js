@@ -69,19 +69,18 @@ test('diagnostics monitor renderer health without recording field contents', () 
   assert.ok(!html.includes('event.target.value, screen'));
 });
 
-test('invoice archive supports search and persistent sequential invoice numbers with stored-only timbrado', () => {
+test('invoice archive and printout contain no invoice numbering or timbrado feature', () => {
   const html = read('Aromas_POS_Replacement/index.html');
   assert.ok(html.includes('invoiceSearch'));
-  assert.ok(html.includes('invoiceNextNumber'));
-  assert.ok(html.includes('invoiceTimbrado'));
-  assert.ok(html.includes('aromas_invoice_settings'));
-  assert.match(html, /number:invoiceNumber,timbrado:timbradoSnapshot/);
-  assert.match(html, /invoiceSettings\.nextNumber=invoiceNumber\+1/);
-  assert.match(html, /class="invoiceNo">N\.º '\+invoiceNumber/);
-  assert.ok(!html.includes('Timbrado</div>'));
-  const printSection = html.slice(html.indexOf('const copies='), html.indexOf("const w=window.open"));
-  assert.ok(printSection.length > 0, 'Expected factura print template');
-  assert.ok(!/timbrado/i.test(printSection), 'Timbrado must never enter the printed factura');
+  assert.ok(!html.includes('invoiceNextNumber'));
+  assert.ok(!html.includes('invoiceTimbrado'));
+  assert.ok(!html.includes('aromas_invoice_settings'));
+  assert.ok(!html.includes('invoiceSettings'));
+  assert.ok(!html.includes('invoiceNo'));
+  assert.match(html, /function removeInvoiceNumbering/);
+  assert.match(html, /delete clean\\.number;delete clean\\.timbrado/);
+  assert.ok(!/number:invoiceNumber|timbrado:timbradoSnapshot/.test(html));
+  assert.ok(!/Timbrado \\(solo archivo\\)/.test(html));
 });
 
 test('factura copies print lower with separate offsets for the third copy', () => {
