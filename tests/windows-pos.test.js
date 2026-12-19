@@ -78,9 +78,9 @@ test('invoice archive and printout contain no invoice numbering or timbrado feat
   assert.ok(!html.includes('invoiceSettings'));
   assert.ok(!html.includes('invoiceNo'));
   assert.match(html, /function removeInvoiceNumbering/);
-  assert.match(html, /delete clean\\.number;delete clean\\.timbrado/);
+  assert.ok(html.includes('delete clean.number;delete clean.timbrado'));
   assert.ok(!/number:invoiceNumber|timbrado:timbradoSnapshot/.test(html));
-  assert.ok(!/Timbrado \\(solo archivo\\)/.test(html));
+  assert.ok(!html.includes('Timbrado (solo archivo)'));
 });
 
 test('factura copies print lower with separate offsets for the third copy', () => {
