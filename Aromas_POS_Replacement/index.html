@@ -1094,4 +1094,98 @@ if (window.aromasNetwork) {
   publishNetworkState();
 }
 
+
+(function installDiagnostics(){
+  const diag = window.aromasDiagnostics;
+  if (!diag) return;
+  let lastField = '';
+  let lastScreen = 'venta';
+  let inputCount = 0;
+  let keyCount = 0;
+  let pointerCount = 0;
+  const fieldInfo = el => ({
+    fieldId: el.id || el.name || el.getAttribute('aria-label') || '(sin id)',
+    fieldType: el.type || el.tagName.toLowerCase()
+  });
+  const activeScreen = () => document.querySelector('.tabs button.active')?.dataset.tab || lastScreen;
+  document.addEventListener('focusin', event => {
+    const el = event.target;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    const info = fieldInfo(el); lastField = info.fieldId; lastScreen = activeScreen();
+    diag.log({ event: 'field-focus', ...info, screen: lastScreen });
+  }, true);
+  document.addEventListener('focusout', event => {
+    const el = event.target;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    diag.log({ event: 'field-blur', ...fieldInfo(el), screen: activeScreen() });
+  }, true);
+  document.addEventListener('input', event => {
+    const el = event.target;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    inputCount++;
+    const info = fieldInfo(el); lastField = info.fieldId;
+    if (inputCount <= 20 || inputCount % 25 === 0) diag.log({ event: 'field-input', ...info, screen: activeScreen(), count: inputCount });
+  }, true);
+  document.addEventListener('keydown', () => { keyCount++; }, true);
+  document.addEventListener('pointerdown', () => { pointerCount++; }, true);
+  document.addEventListener('click', event => {
+    const el = event.target?.closest?.('button');
+    if (el) diag.log({ event: 'button-click', fieldId: el.id || el.textContent.trim().slice(0, 80), screen: activeScreen() });
+  }, true);
+  window.addEventListener('error', event => {
+    diag.log({ event: 'window-error', detail: String(event.message || 'Error').slice(0, 150), fieldId: lastField, screen: activeScreen() });
+  });
+  window.addEventListener('unhandledrejection', event => {
+    diag.log({ event: 'unhandled-rejection', detail: String(event.reason?.message || event.reason || 'Promise rejection').slice(0, 150), fieldId: lastField, screen: activeScreen() });
+  });
+  const originalSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(key, value) {
+    try { return originalSetItem.call(this, key, value); }
+    catch (error) {
+      diag.log({ event: 'storage-write-failed', detail: String(error?.name || 'StorageError'), fieldId: lastField, screen: activeScreen() });
+      throw error;
+    }
+  };
+  setInterval(() => {
+    const active = document.activeElement;
+    const field = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ? fieldInfo(active).fieldId : lastField;
+    diag.heartbeat({ fieldId: field, screen: activeScreen(), keyCount, inputCount, pointerCount });
+  }, 3000);
+  document.addEventListener('DOMContentLoaded', () => {});
+  const box = document.querySelector('#datos .panel');
+  if (!box || document.getElementById('runDiagnostics')) return;
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.innerHTML = '<h3>Diagnóstico del sistema</h3><p class="muted">Registra errores, bloqueos de la interfaz y actividad de los campos sin guardar el texto que escribe.</p><div class="actions"><button id="runDiagnostics">Ejecutar autodiagnóstico</button><button id="exportDiagnostics" class="secondary">Exportar informe</button></div><p id="diagnosticStatus" class="muted">Monitoreo activo en segundo plano.</p><div id="diagnosticResults" class="muted"></div>';
+  box.parentNode.insertBefore(panel, box.nextSibling);
+  document.getElementById('runDiagnostics').onclick = () => {
+    const fields = [...document.querySelectorAll('input,textarea,select')];
+    const missingIds = fields.filter(el => !el.id && !el.name).length;
+    const storage = (() => { try { const k='__aromas_diag_test__'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return 'OK'; } catch(e) { return 'ERROR: '+e.name; } })();
+    const results = [
+      'Campos detectados: ' + fields.length,
+      'Campos sin identificador: ' + missingIds,
+      'LocalStorage: ' + storage,
+      'Documento: ' + document.readyState,
+      'Campo enfocado: ' + (document.activeElement?.id || document.activeElement?.tagName || 'ninguno'),
+      'Pantalla activa: ' + activeScreen(),
+      'Eventos de teclado desde inicio: ' + keyCount,
+      'Eventos de entrada desde inicio: ' + inputCount,
+      'Clics desde inicio: ' + pointerCount
+    ];
+    document.getElementById('diagnosticResults').textContent = results.join(' · ');
+    document.getElementById('diagnosticStatus').textContent = 'Autodiagnóstico completado: ' + new Date().toLocaleString('es-PY');
+    diag.log({ event: 'self-test', detail: results.join('; ').slice(0, 150) });
+  };
+  document.getElementById('exportDiagnostics').onclick = async () => {
+    const status = document.getElementById('diagnosticStatus');
+    status.textContent = 'Preparando informe...';
+    try {
+      const result = await diag.exportReport();
+      status.textContent = result.canceled ? 'Exportación cancelada.' : 'Informe guardado: ' + result.path;
+    } catch (error) {
+      status.textContent = 'No se pudo exportar: ' + (error.message || error);
+    }
+  };
+})();
 </script></body></html>
