@@ -527,8 +527,9 @@ let customers = JSON.parse(localStorage.getItem('aromas_customers') || '[]');
 let invoices = JSON.parse(localStorage.getItem('aromas_invoices') || '[]');
 function removeInvoiceNumbering(data){return (Array.isArray(data)?data:[]).map(invoice=>{const clean={...invoice};delete clean.number;delete clean.timbrado;return clean;});}
 invoices=removeInvoiceNumbering(invoices);
-localStorage.removeItem('aromas_invoice_settings');
 function saveInvoices(){localStorage.setItem('aromas_invoices',JSON.stringify(invoices));}
+saveInvoices();
+localStorage.removeItem('aromas_invoice_settings');
  const box=document.getElementById('invoiceArchive');if(!box)return;
  const search=(document.getElementById('invoiceSearch')?.value||'').trim().toLocaleLowerCase();
   const filtered=invoices.filter(x=>[x.customer?.name,x.customer?.document,x.orderNo,x.total,new Date(x.date).toLocaleDateString('es-PY')].join(' ').toLocaleLowerCase().includes(search));
