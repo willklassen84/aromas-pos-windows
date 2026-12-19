@@ -72,6 +72,7 @@ test('diagnostics monitor renderer health without recording field contents', () 
 test('invoice archive and printout contain no invoice numbering or timbrado feature', () => {
   const html = read('Aromas_POS_Replacement/index.html');
   assert.ok(html.includes('invoiceSearch'));
+  assert.match(html, /function renderInvoices\(\)/);
   assert.ok(!html.includes('invoiceNextNumber'));
   assert.ok(!html.includes('invoiceTimbrado'));
   assert.match(html, /localStorage\.removeItem\('aromas_invoice_settings'\)/);
