@@ -144,7 +144,7 @@ test('facturas automatically save or update customer records without duplicates'
 
 test('printer test buttons use the Windows print dialog rather than saved printer assignments', () => {
   const html = read('Aromas_POS_Replacement/index.html');
-  assert.ok(html.includes('id="printerRoutingPanel"'));
+  assert.ok(html.includes("panel.id='printerRoutingPanel'"), 'printer routing panel must be created dynamically');
   assert.ok(html.includes('se abrirá el diálogo de impresión de Windows'));
   assert.ok(html.includes('data-test-printer="factura"'));
   assert.ok(html.includes('data-test-printer="cocina"'));
