@@ -99,7 +99,9 @@ test('receipt and invoice printing run through Electron print API instead of blo
   assert.ok(html.includes("printWithRememberedPrinter(kind,documentHtml,'Enviado a')"));
   assert.ok(html.includes("printWithRememberedPrinter('factura',invoiceHtml,'Factura enviada a')"));
   assert.ok(html.includes("await window.aromasPrint.print(kind,'',html)"));
-  assert.ok(main.includes("silent: false, printBackground: true, pageSize"));
+  assert.ok(main.includes("silent: false, deviceName, printBackground: true, pageSize"));
+  assert.ok(main.includes("aromas-printers:save"));
+  assert.ok(main.includes("printer-preferences.json"));
   assert.match(main, /show:\s*true/);
   assert.ok(main.includes("mode: 'windows-dialog'"));
   assert.ok(!html.includes('window.print()'));
@@ -109,6 +111,7 @@ test('receipt and invoice printing run through Electron print API instead of blo
   assert.ok(main.includes("writeDiagnostic('print-request'"));
   assert.ok(main.includes("writeDiagnostic('print-job-result'"));
   assert.ok(preload.includes("ipcRenderer.invoke('aromas-printers:print'"));
+  assert.ok(preload.includes("ipcRenderer.invoke('aromas-printers:save'"));
 });
 
 test('invoice archive and printout contain no invoice numbering or timbrado feature', () => {
@@ -142,10 +145,14 @@ test('facturas automatically save or update customer records without duplicates'
   assert.match(html, /renderCustomerSelect\(\)/);
 });
 
-test('printer test buttons use the Windows print dialog rather than saved printer assignments', () => {
+test('printer settings remember a preferred printer per print type while retaining the Windows dialog', () => {
   const html = read('Aromas_POS_Replacement/index.html');
   assert.ok(html.includes("panel.id='printerRoutingPanel'"), 'printer routing panel must be created dynamically');
-  assert.ok(html.includes('se abrirá el diálogo de impresión de Windows'));
+  assert.ok(html.includes('se abrirá el diálogo de Windows con esa impresora preseleccionada'));
+  assert.ok(html.includes('data-printer-kind="factura"'));
+  assert.ok(html.includes('data-printer-kind="cocina"'));
+  assert.ok(html.includes('data-printer-kind="cuenta"'));
+  assert.ok(html.includes('window.aromasPrint.savePrinter(kind,select.value)'));
   assert.ok(html.includes('data-test-printer="factura"'));
   assert.ok(html.includes('data-test-printer="cocina"'));
   assert.ok(html.includes('data-test-printer="cuenta"'));
