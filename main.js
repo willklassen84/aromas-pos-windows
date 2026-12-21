@@ -81,12 +81,16 @@ ipcMain.handle('aromas-printers:list', async event => {
 });
 ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   const kind = String(request.kind || '');
+  const deviceName = String(request.deviceName || '').trim();
   const documentHtml = String(request.html || '');
   if (!['factura', 'cocina', 'cuenta'].includes(kind)) throw new Error('Tipo de impresión no válido.');
+  if (!deviceName) throw new Error('No hay una impresora asignada a esta función. Configure la impresora en Respaldo.');
   if (!documentHtml || documentHtml.length > 2000000) throw new Error('El documento de impresión está vacío o es demasiado grande.');
-  writeDiagnostic('print-request', { kind, mode: 'windows-dialog', htmlLength: documentHtml.length });
+  const printers = await event.sender.getPrintersAsync();
+  if (!printers.some(printer => printer.name === deviceName)) throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
+  writeDiagnostic('print-request', { kind, deviceName, htmlLength: documentHtml.length });
   const printWindow = new BrowserWindow({
-    show: true,
+    show: false,
     width: 900,
     height: 1200,
     autoHideMenuBar: true,
@@ -94,8 +98,7 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   });
   try {
     await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(documentHtml));
-    printWindow.focus();
-    writeDiagnostic('print-document-loaded', { kind, mode: 'windows-dialog', windowId: printWindow.id });
+    writeDiagnostic('print-document-loaded', { kind, deviceName, windowId: printWindow.id });
 
     // Thermal receipts need an explicit custom paper size. Chromium does not
     // accept "80mm auto" as a valid @page size, so measure the rendered ticket
@@ -111,21 +114,21 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
             height: Math.min(1000000, Math.max(30000, Math.ceil(heightPx * 25400 / 96) + 3000))
           };
         })()`);
-    writeDiagnostic('print-page-size', { kind, widthMicrons: pageSize.width, heightMicrons: pageSize.height });
+    writeDiagnostic('print-page-size', { kind, deviceName, widthMicrons: pageSize.width, heightMicrons: pageSize.height });
 
     await new Promise((resolve, reject) => {
-      printWindow.webContents.print({ silent: false, printBackground: true, pageSize }, (success, failureReason) => {
+      printWindow.webContents.print({ silent: true, deviceName, printBackground: true, pageSize }, (success, failureReason) => {
         writeDiagnostic('print-job-result', {
-          kind, mode: 'windows-dialog', success,
+          kind, deviceName, success,
           failureReason: failureReason || ''
         });
         if (success) resolve();
-        else reject(new Error('No se pudo completar la impresión: ' + (failureReason || 'Error de impresión')));
+        else reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
       });
     });
-    return { success: true, kind, mode: 'windows-dialog' };
+    return { success: true, printer: deviceName, kind };
   } catch (error) {
-    writeDiagnostic('print-job-error', { kind, mode: 'windows-dialog', detail: String(error && error.message || error).slice(0, 300) });
+    writeDiagnostic('print-job-error', { kind, deviceName, detail: String(error && error.message || error).slice(0, 300) });
     throw error;
   } finally {
     if (!printWindow.isDestroyed()) printWindow.close();

@@ -103,44 +103,10 @@ function addPayment(id){
     };
 }
 async function printWithRememberedPrinter(kind, html, successLabel){
- const labels={factura:'Factura fiscal',cocina:'Orden de cocina',cuenta:'Cuenta del cliente'};
- const defaults={factura:'HP Laser 103 107 108',cocina:'POS-80C',cuenta:'POS-80C'};
- const key='aromas_printer_'+kind;
- let printers=[];
- try{printers=await window.aromasPrint.listPrinters();}catch(error){showPosMessage('No se pudieron consultar las impresoras: '+(error.message||error));return;}
- if(!printers.length){showPosMessage('Windows no encontró impresoras instaladas.');return;}
- const saved=localStorage.getItem(key)||'';
- const preferred=printers.some(p=>p.name===saved)?saved:(printers.some(p=>p.name===defaults[kind])?defaults[kind]:printers[0].name);
- const overlay=document.createElement('div');
- overlay.style.cssText='position:fixed;inset:0;background:#000b;z-index:1000010;display:flex;align-items:center;justify-content:center;padding:16px';
- const dialog=document.createElement('div');
- dialog.className='panel';
- dialog.style.cssText='width:min(460px,100%);margin:0;background:var(--panel,#fff);box-shadow:0 12px 40px #0008';
- const title=document.createElement('h2');title.textContent='Imprimir: '+(labels[kind]||kind);
- const explanation=document.createElement('p');explanation.className='muted';explanation.textContent='Confirme la impresora para este tipo de impresión. La selección se recordará por separado.';
- const label=document.createElement('label');label.textContent='Impresora';
- const select=document.createElement('select');select.style.cssText='width:100%;margin:8px 0 16px;padding:12px;font-size:16px';
- printers.forEach(p=>{const option=document.createElement('option');option.value=p.name;option.textContent=p.displayName+(p.isDefault?' (predeterminada)':'');select.appendChild(option);});
- select.value=preferred;
- const actions=document.createElement('div');actions.className='actions';
- const printButton=document.createElement('button');printButton.type='button';printButton.textContent='Imprimir';
- const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='secondary';cancelButton.textContent='Cancelar';
- const close=()=>{if(overlay.isConnected)overlay.remove();};
- cancelButton.onclick=close;
- printButton.onclick=async()=>{
-  const device=select.value;
-  if(!device)return;
-  printButton.disabled=true;cancelButton.disabled=true;printButton.textContent='Enviando...';
-  try{
-   localStorage.setItem(key,device);
-   close();
-   await window.aromasPrint.print(kind,device,html);
-   showPosMessage((successLabel||'Enviado a')+' '+device+'.');
-  }catch(error){showPosMessage(error.message||String(error));}
- };
- actions.append(printButton,cancelButton);
- dialog.append(title,explanation,label,select,actions);
- overlay.appendChild(dialog);document.body.appendChild(overlay);select.focus();
+ try{
+  await window.aromasPrint.print(kind,'',html);
+  showPosMessage((successLabel||'Enviado')+' a través del diálogo de impresión de Windows.');
+ }catch(error){showPosMessage(error.message||String(error));}
 }
 function isDrink(x){return drinkCats.includes(x.cat)}function printTicket(id,kitchen,auto=false,overrideItems=null){
  let o=orders.find(x=>x.id===id);if(!o)return;
