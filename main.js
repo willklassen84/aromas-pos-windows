@@ -18,6 +18,7 @@ const pendingRequests = new Map();
 let diagnosticLogPath = null;
 let lastRendererHeartbeat = 0;
 let heartbeatWarningWritten = false;
+let heartbeatEligible = false;
 function writeDiagnostic(event, details = {}) {
   if (!diagnosticLogPath) return;
   const entry = JSON.stringify({ time: new Date().toISOString(), event, ...details }) + '\n';
@@ -55,15 +56,41 @@ ipcMain.on('aromas-diagnostics:event', (_event, data = {}) => {
 });
 ipcMain.on('aromas-diagnostics:heartbeat', (_event, data = {}) => {
   const now = Date.now();
-  if (lastRendererHeartbeat) {
+  const mainIsForeground = !!(mainWindow && !mainWindow.isDestroyed() &&
+    mainWindow.isFocused() && !mainWindow.isMinimized());
+  const rendererIsForeground = data.documentVisible !== false && data.hasFocus !== false;
+  if (heartbeatEligible && mainIsForeground && rendererIsForeground && lastRendererHeartbeat) {
     const gapMs = now - lastRendererHeartbeat;
     if (gapMs > 10000) writeDiagnostic('renderer-heartbeat-gap', {
       gapMs, fieldId: String(data.fieldId || '').slice(0, 100),
-      screen: String(data.screen || '').slice(0, 80)
+      screen: String(data.screen || '').slice(0, 80),
+      documentVisible: data.documentVisible !== false,
+      hasFocus: data.hasFocus !== false
     });
   }
   lastRendererHeartbeat = now;
+  heartbeatEligible = mainIsForeground && rendererIsForeground;
   heartbeatWarningWritten = false;
+});
+
+ipcMain.on('aromas-print:start', event => {
+  const printWindow = BrowserWindow.fromWebContents(event.sender);
+  if (!printWindow || printWindow.isDestroyed()) return;
+  writeDiagnostic('print-start', { windowId: printWindow.id });
+  try {
+    printWindow.webContents.print({ silent: false, printBackground: true }, (success, failureReason) => {
+      writeDiagnostic('print-complete', {
+        windowId: printWindow.id, success,
+        failureReason: failureReason || ''
+      });
+      if (!printWindow.isDestroyed()) printWindow.close();
+    });
+  } catch (error) {
+    writeDiagnostic('print-error', {
+      windowId: printWindow.id, detail: String(error && error.message || error).slice(0, 300)
+    });
+    if (!printWindow.isDestroyed()) printWindow.close();
+  }
 });
 ipcMain.handle('aromas-diagnostics:export', async () => {
   const previousPath = diagnosticLogPath + '.1';
@@ -283,9 +310,12 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: false
     }
   });
+  mainWindow.on('blur', () => { heartbeatEligible = false; });
+  mainWindow.on('focus', () => { heartbeatEligible = false; });
   attachWindowDiagnostics(mainWindow, 'main');
   mainWindow.webContents.setWindowOpenHandler(() => ({
     action: 'allow',
@@ -293,7 +323,13 @@ function createWindow() {
       width: 900,
       height: 1100,
       autoHideMenuBar: true,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        backgroundThrottling: false
+      }
     }
   }));
   mainWindow.webContents.on('did-create-window', childWindow => {
@@ -316,7 +352,9 @@ app.whenReady().then(() => {
   diagnosticLogPath = path.join(app.getPath('userData'), 'diagnostics.log');
   writeDiagnostic('app-start', { version: app.getVersion(), platform: process.platform });
   setInterval(() => {
-    if (lastRendererHeartbeat && Date.now() - lastRendererHeartbeat > 12000 && !heartbeatWarningWritten) {
+    if (heartbeatEligible && mainWindow && !mainWindow.isDestroyed() &&
+        mainWindow.isFocused() && !mainWindow.isMinimized() &&
+        lastRendererHeartbeat && Date.now() - lastRendererHeartbeat > 12000 && !heartbeatWarningWritten) {
       heartbeatWarningWritten = true;
       writeDiagnostic('renderer-heartbeat-missed', {
         gapMs: Date.now() - lastRendererHeartbeat,
