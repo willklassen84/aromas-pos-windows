@@ -36,5 +36,5 @@ contextBridge.exposeInMainWorld('aromasPrint', {
   listPrinters: () => ipcRenderer.invoke('aromas-printers:list'),
   print: (kind, deviceName) => ipcRenderer.invoke('aromas-printers:print', { kind, deviceName }),
 
-  start: (kind) => { const deviceName = localStorage.getItem('aromas_printer_' + String(kind || 'cuenta')); return ipcRenderer.invoke('aromas-printers:print', { kind: kind || 'cuenta', deviceName }); }
+  start: (kind, deviceName) => ipcRenderer.invoke('aromas-printers:print', { kind: kind || 'cuenta', deviceName })
 });
