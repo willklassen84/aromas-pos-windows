@@ -87,16 +87,32 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   if (!documentHtml || documentHtml.length > 2000000) throw new Error('El documento de impresión está vacío o es demasiado grande.');
   const printers = await event.sender.getPrintersAsync();
   if (!printers.some(printer => printer.name === deviceName)) throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
-  const printWindow = new BrowserWindow({ show: false, width: 900, height: 1200, autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  writeDiagnostic('print-request', { kind, deviceName, htmlLength: documentHtml.length });
+  const printWindow = new BrowserWindow({
+    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    show: true,
+    width: 480,
+    height: 720,
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+  });
   try {
     await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(documentHtml));
+    writeDiagnostic('print-document-loaded', { kind, deviceName, windowId: printWindow.id });
     await new Promise((resolve, reject) => {
       printWindow.webContents.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
+        writeDiagnostic('print-job-result', {
+          kind, deviceName, success,
+          failureReason: failureReason || ''
+        });
         if (success) resolve();
         else reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
       });
     });
     return { success: true, printer: deviceName, kind };
+  } catch (error) {
+    writeDiagnostic('print-job-error', { kind, deviceName, detail: String(error && error.message || error).slice(0, 300) });
+    throw error;
   } finally {
     if (!printWindow.isDestroyed()) printWindow.close();
   }
