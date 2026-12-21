@@ -32,5 +32,9 @@ contextBridge.exposeInMainWorld('aromasDiagnostics', {
   exportReport: () => ipcRenderer.invoke('aromas-diagnostics:export')
 });
 contextBridge.exposeInMainWorld('aromasPrint', {
-  start: () => ipcRenderer.send('aromas-print:start')
+
+  listPrinters: () => ipcRenderer.invoke('aromas-printers:list'),
+  print: (kind, deviceName) => ipcRenderer.invoke('aromas-printers:print', { kind, deviceName }),
+
+  start: (kind) => { const deviceName = localStorage.getItem('aromas_printer_' + String(kind || 'cuenta')); return ipcRenderer.invoke('aromas-printers:print', { kind: kind || 'cuenta', deviceName }); }
 });
