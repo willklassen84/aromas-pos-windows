@@ -102,15 +102,55 @@ function addPayment(id){
         renderAll();
     };
 }
+async function printWithRememberedPrinter(kind, html, successLabel){
+ const labels={factura:'Factura fiscal',cocina:'Orden de cocina',cuenta:'Cuenta del cliente'};
+ const defaults={factura:'HP Laser 103 107 108',cocina:'POS-80C',cuenta:'POS-80C'};
+ const key='aromas_printer_'+kind;
+ let printers=[];
+ try{printers=await window.aromasPrint.listPrinters();}catch(error){showPosMessage('No se pudieron consultar las impresoras: '+(error.message||error));return;}
+ if(!printers.length){showPosMessage('Windows no encontró impresoras instaladas.');return;}
+ const saved=localStorage.getItem(key)||'';
+ const preferred=printers.some(p=>p.name===saved)?saved:(printers.some(p=>p.name===defaults[kind])?defaults[kind]:printers[0].name);
+ const overlay=document.createElement('div');
+ overlay.style.cssText='position:fixed;inset:0;background:#000b;z-index:1000010;display:flex;align-items:center;justify-content:center;padding:16px';
+ const dialog=document.createElement('div');
+ dialog.className='panel';
+ dialog.style.cssText='width:min(460px,100%);margin:0;background:var(--panel,#fff);box-shadow:0 12px 40px #0008';
+ const title=document.createElement('h2');title.textContent='Imprimir: '+(labels[kind]||kind);
+ const explanation=document.createElement('p');explanation.className='muted';explanation.textContent='Confirme la impresora para este tipo de impresión. La selección se recordará por separado.';
+ const label=document.createElement('label');label.textContent='Impresora';
+ const select=document.createElement('select');select.style.cssText='width:100%;margin:8px 0 16px;padding:12px;font-size:16px';
+ printers.forEach(p=>{const option=document.createElement('option');option.value=p.name;option.textContent=p.displayName+(p.isDefault?' (predeterminada)':'');select.appendChild(option);});
+ select.value=preferred;
+ const actions=document.createElement('div');actions.className='actions';
+ const printButton=document.createElement('button');printButton.type='button';printButton.textContent='Imprimir';
+ const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='secondary';cancelButton.textContent='Cancelar';
+ const close=()=>{if(overlay.isConnected)overlay.remove();};
+ cancelButton.onclick=close;
+ printButton.onclick=async()=>{
+  const device=select.value;
+  if(!device)return;
+  printButton.disabled=true;cancelButton.disabled=true;printButton.textContent='Enviando...';
+  try{
+   localStorage.setItem(key,device);
+   close();
+   await window.aromasPrint.print(kind,device,html);
+   showPosMessage((successLabel||'Enviado a')+' '+device+'.');
+  }catch(error){showPosMessage(error.message||String(error));}
+ };
+ actions.append(printButton,cancelButton);
+ dialog.append(title,explanation,label,select,actions);
+ overlay.appendChild(dialog);document.body.appendChild(overlay);select.focus();
+}
 function isDrink(x){return drinkCats.includes(x.cat)}function printTicket(id,kitchen,auto=false,overrideItems=null){
  let o=orders.find(x=>x.id===id);if(!o)return;
  let items=overrideItems||(kitchen?o.items.filter(x=>!isDrink(x)):o.items);
  if(kitchen&&!items.length)return showPosMessage('Este pedido no contiene comida para cocina.');
  let body=items.map(x=>`<tr><td>${x.qty} × ${esc(x.name)}${x.note?'<br><small>'+esc(x.note)+'</small>':''}</td>${kitchen?'':'<td style="text-align:right">'+fmt(x.qty*x.price)+'</td>'}</tr>`).join('');
  let printSize=Math.min(30,Math.max(15,Number(printSettings.size)||25)),printWeight=printSettings.bold?'700':'400';
- const kind=kitchen?'cocina':'cuenta',device=localStorage.getItem('aromas_printer_'+kind);
+ const kind=kitchen?'cocina':'cuenta';
  const documentHtml=`<!doctype html><html><head><meta charset="utf-8"><title>${kitchen?'Pedido':'Cuenta'} #${o.no}</title><style>@page{margin:0}body{font:${printSize}px Arial,sans-serif;width:72mm;margin:4mm auto;color:#000;font-weight:${printWeight}}h2,p{text-align:center;margin:5px 0}h2{font-size:${printSize+3}px;font-weight:${printWeight}}table{width:100%;border-collapse:collapse}td{padding:${kitchen?'10px 0':'7px 0'};border-bottom:1px dashed #999;font-weight:${printWeight}}.big{font-size:${printSize+3}px;font-weight:${printWeight}}.muted{font-size:${Math.max(12,printSize-11)}px;font-weight:${printWeight}}</style></head><body>${kitchen?`<h2>${o.type==='Llevar'?'PEDIDO PARA LLEVAR':'PEDIDO EN MESA'}</h2>`:'<h2>RESTAURANTE AROMA\'S</h2><p>CUENTA DEL CLIENTE</p>'}<p>${kitchen?`${esc(o.table)}`:`Pedido #${o.no} · ${esc(o.table)}`}</p>${kitchen?(o.customer?`<p>${esc(o.customer)}</p>`:''):`<p>${esc(o.customer||'')} · ${new Date().toLocaleString('es-PY')}</p>`}<hr><table>${body}</table>${kitchen?`<p>OBS: ${esc(o.note||'')}</p>`:`<p class="big">TOTAL ${fmt(o.total)}</p><p>Pagado ${fmt(paid(o))}</p><p>Saldo ${fmt(o.total-paid(o))}</p><p class="muted">Pagos: ${(o.payments||[]).map(p=>`${p.method} ${fmt(p.amount)}`).join(' · ')||'Sin pagos'}</p>`}<p>¡Buen provecho!</p></body></html>`;
- window.aromasPrint.print(kind,device,documentHtml).then(()=>showPosMessage('Enviado a '+device+'.')).catch(error=>showPosMessage(error.message||String(error)));
+ printWithRememberedPrinter(kind,documentHtml,'Enviado a');
 }
 function renderOrders(){let active=orders.filter(o=>o.status!=='Cerrado');document.getElementById('activeOrders').innerHTML=active.map(orderCard).join('')||'<p class="muted">No hay pedidos activos.</p>';bindOrderActions(document.getElementById('activeOrders'));let q=document.getElementById('historySearch').value.toLowerCase(),f=document.getElementById('historyFilter').value;let hist=orders.filter(o=>(f==='all'||o.status===f)&&(`${o.no} ${o.table} ${o.customer}`).toLowerCase().includes(q));document.getElementById('historyOrders').innerHTML=hist.map(orderCard).join('')||'<p class="muted">No hay resultados.</p>';bindOrderActions(document.getElementById('historyOrders'))}
 function confirmProductDeletion(productName){
@@ -779,8 +819,7 @@ function printFactura(id){
   invoices.unshift(invoiceRecord);saveInvoices();renderInvoices();
 
   const invoiceHtml='<!doctype html><html><head><meta charset="utf-8"><title>Factura pedido #'+o.no+'</title><style>@page{size:215mm 321mm;margin:0}*{box-sizing:border-box}body{margin:0;color:#111;font:10px Arial}.sheet{width:215mm;height:321mm;position:relative}.copy{position:relative;width:210mm;height:107mm;page-break-inside:avoid;overflow:hidden}.date,.name,.doc,.phone,.address,.qty,.description,.unit,.exempt,.tax5,.tax10,.subtotal,.payableWords,.payable,.iva10,.iva{position:absolute;white-space:nowrap}.date{left:30mm;top:18mm}.name{left:36mm;top:24mm}.doc{left:114mm;top:24mm}.phone{left:166mm;top:24mm}.address{left:30mm;top:28mm}.qty{left:15mm}.description{left:36mm;font-weight:bold}.unit{left:122mm}.exempt{left:140mm}.tax5{left:160mm}.tax10{left:183mm}.subtotal{left:183mm;top:83mm;font-weight:bold}.payableWords{left:72mm;top:88mm;font-weight:bold;font-size:9px}.payable{left:183mm;top:88mm;font-weight:bold}.iva10{left:105mm;top:92mm;font-weight:bold}.iva{left:183mm;top:92mm;font-weight:bold}@media screen{body{background:#ddd}.sheet{background:white;margin:10px auto;box-shadow:0 0 8px #888}}</style></head><body><div class="sheet">'+copies+'</div></body></html>';
-  const device=localStorage.getItem('aromas_printer_factura');
-  window.aromasPrint.print('factura',device,invoiceHtml).then(()=>showPosMessage('Factura enviada a '+device+'.')).catch(error=>showPosMessage(error.message||String(error)));
+  printWithRememberedPrinter('factura',invoiceHtml,'Factura enviada a');
   modal.remove();
  };
 }
@@ -1321,7 +1360,7 @@ if (window.aromasNetwork) {
     if(!device)return showPosMessage('Seleccione y guarde primero una impresora para '+labels[kind]+'.');
     const label=kind==='factura'?'FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
     const testHtml='<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>@page{margin:0}body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p></body></html>';
-    window.aromasPrint.print(kind,device,testHtml).then(()=>{status.textContent='Prueba enviada a '+device+'.'}).catch(error=>{status.textContent=error.message||String(error);});
+    printWithRememberedPrinter(kind,testHtml,'Prueba enviada a');
   }
   panel.querySelectorAll('[data-choose-printer]').forEach(b=>b.onclick=()=>choose(b.dataset.choosePrinter));
   panel.querySelectorAll('[data-test-printer]').forEach(b=>b.onclick=()=>test(b.dataset.testPrinter));
