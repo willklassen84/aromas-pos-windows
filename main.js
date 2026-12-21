@@ -106,10 +106,9 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
     const pageSize = kind === 'factura'
       ? { width: 215000, height: 321000 }
       : await printWindow.webContents.executeJavaScript(`(() => {
-          const heightPx = Math.max(
-            document.documentElement ? document.documentElement.scrollHeight : 0,
-            document.body ? document.body.scrollHeight : 0
-          );
+          const heightPx = document.body
+            ? Math.max(document.body.scrollHeight, document.body.offsetHeight)
+            : 1;
           return {
             width: 80000,
             height: Math.min(1000000, Math.max(30000, Math.ceil(heightPx * 25400 / 96) + 3000))
