@@ -771,7 +771,7 @@ function printFactura(id){
   invoices.unshift(invoiceRecord);saveInvoices();renderInvoices();
 
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Factura pedido #'+o.no+'</title><style>@page{size:215mm 321mm;margin:0}*{box-sizing:border-box}body{margin:0;color:#111;font:10px Arial}.sheet{width:215mm;height:321mm;position:relative}.copy{position:relative;width:210mm;height:107mm;page-break-inside:avoid;overflow:hidden}.date,.name,.doc,.phone,.address,.qty,.description,.unit,.exempt,.tax5,.tax10,.subtotal,.payableWords,.payable,.iva10,.iva{position:absolute;white-space:nowrap}.date{left:30mm;top:18mm}.name{left:36mm;top:24mm}.doc{left:114mm;top:24mm}.phone{left:166mm;top:24mm}.address{left:30mm;top:28mm}.qty{left:15mm}.description{left:36mm;font-weight:bold}.unit{left:122mm}.exempt{left:140mm}.tax5{left:160mm}.tax10{left:183mm}.subtotal{left:183mm;top:83mm;font-weight:bold}.payableWords{left:72mm;top:88mm;font-weight:bold;font-size:9px}.payable{left:183mm;top:88mm;font-weight:bold}.iva10{left:105mm;top:92mm;font-weight:bold}.iva{left:183mm;top:92mm;font-weight:bold}@media screen{body{background:#ddd}.sheet{background:white;margin:10px auto;box-shadow:0 0 8px #888}}</style></head><body><div class="sheet">'+copies+'</div></body></html>');
-  w.onload=()=>{w.focus();w.aromasPrint.start();};w.document.close();modal.remove();
+  w.onload=()=>{w.focus();w.aromasPrint.start('factura');};w.document.close();modal.remove();
  };
 }
 
@@ -1236,4 +1236,53 @@ if (window.aromasNetwork) {
     }
   };
 })();
+
+(function setupPrinterRouting(){
+  const host=document.querySelector('#datos .panel');
+  if(!host || document.getElementById('printerRoutingPanel')) return;
+  const panel=document.createElement('div');
+  panel.className='panel';
+  panel.id='printerRoutingPanel';
+  panel.innerHTML='<h2>Asignación de impresoras</h2><p class="muted">Asigne una impresora diferente a cada función. La selección se guarda en esta computadora. Si una impresora no está conectada o no existe, el sistema detendrá la impresión y no cambiará a otra impresora automáticamente.</p><div id="printerRoutingStatus" class="note">Detectando impresoras instaladas...</div><div class="row"><div><label for="printerFactura">Factura fiscal</label><select id="printerFactura"><option value="">-- Seleccione impresora --</option></select><button type="button" class="secondary" data-test-printer="factura">Probar factura</button></div><div><label for="printerCocina">Orden de cocina</label><select id="printerCocina"><option value="">-- Seleccione impresora --</option></select><button type="button" class="secondary" data-test-printer="cocina">Probar cocina</button></div><div><label for="printerCuenta">Cuenta del cliente</label><select id="printerCuenta"><option value="">-- Seleccione impresora --</option></select><button type="button" class="secondary" data-test-printer="cuenta">Probar cuenta</button></div></div><p class="muted">Factura fiscal: impresora de hojas. Cocina y cuenta: impresora térmica POS-80C.</p>';
+  host.appendChild(panel);
+  const keys={factura:'aromas_printer_factura',cocina:'aromas_printer_cocina',cuenta:'aromas_printer_cuenta'};
+  const defaults={factura:'HP Laser 103 107 108',cocina:'POS-80C',cuenta:'POS-80C'};
+  const selected={};
+  function save(kind){const value=document.getElementById('printer'+kind[0].toUpperCase()+kind.slice(1)).value;selected[kind]=value;localStorage.setItem(keys[kind],value);status.textContent='Configuración guardada en esta computadora.';}
+  const status=document.getElementById('printerRoutingStatus');
+  ['factura','cocina','cuenta'].forEach(kind=>{
+    const el=document.getElementById('printer'+kind[0].toUpperCase()+kind.slice(1));
+    selected[kind]=localStorage.getItem(keys[kind])||'';
+    el.onchange=()=>save(kind);
+  });
+  async function load(){
+    try{
+      const printers=await window.aromasPrint.listPrinters();
+      if(!printers.length){status.textContent='Windows no informó impresoras instaladas. Conecte las impresoras y vuelva a abrir esta pantalla.';return;}
+      ['factura','cocina','cuenta'].forEach(kind=>{
+        const el=document.getElementById('printer'+kind[0].toUpperCase()+kind.slice(1));
+        const saved=selected[kind];
+        const initial=saved|| (printers.some(p=>p.name===defaults[kind])?defaults[kind]:'');
+        el.innerHTML='<option value="">-- Seleccione impresora --</option>'+printers.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.displayName)+(p.isDefault?' (predeterminada)':'')+'</option>').join('');
+        el.value=initial;
+        if(!saved && initial){selected[kind]=initial;localStorage.setItem(keys[kind],initial);}
+        if(saved && !printers.some(p=>p.name===saved)){el.value='';status.textContent='Atención: una impresora guardada ya no está instalada. Seleccione una impresora válida. No se usará otra automáticamente.';}
+      });
+      if(!status.textContent.startsWith('Atención:'))status.textContent='Impresoras detectadas: '+printers.length+'. Revise la asignación antes de imprimir.';
+    }catch(error){status.textContent='No se pudieron consultar las impresoras: '+(error.message||error);}
+  }
+  async function test(kind){
+    const el=document.getElementById('printer'+kind[0].toUpperCase()+kind.slice(1));
+    const device=el.value;
+    if(!device)return showPosMessage('Seleccione primero una impresora para '+kind+'.');
+    const w=window.open('','_blank','width=420,height=500');
+    if(!w)return showPosMessage('Permita ventanas emergentes para la prueba de impresión.');
+    const label=kind==='factura'?'FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p><script>window.onload=()=>window.aromasPrint.start(\''+kind+'\')<\\/script></body></html>');
+    w.document.close();
+  }
+  panel.querySelectorAll('[data-test-printer]').forEach(b=>b.onclick=()=>test(b.dataset.testPrinter));
+  load();
+})();
+
 </script></body></html>
