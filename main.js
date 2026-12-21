@@ -74,6 +74,7 @@ ipcMain.on('aromas-diagnostics:heartbeat', (_event, data = {}) => {
 });
 
 
+ipcMain.handle('aromas-app:version', () => app.getVersion());
 ipcMain.handle('aromas-printers:list', async event => {
   const printers = await event.sender.getPrintersAsync();
   return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault }));
