@@ -89,10 +89,9 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   if (!printers.some(printer => printer.name === deviceName)) throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
   writeDiagnostic('print-request', { kind, deviceName, htmlLength: documentHtml.length });
   const printWindow = new BrowserWindow({
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
-    show: true,
-    width: 480,
-    height: 720,
+    show: false,
+    width: 900,
+    height: 1200,
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
