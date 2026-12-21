@@ -1259,14 +1259,39 @@ if (window.aromasNetwork) {
   const panel=document.createElement('div');
   panel.className='panel';
   panel.id='printerRoutingPanel';
-  panel.innerHTML='<h2>Impresoras</h2><p class="muted">Cada vez que imprima una factura, una orden de cocina o una cuenta, se abrirá el diálogo de impresión de Windows. Allí podrá seleccionar la impresora y pulsar Imprimir. La selección de Windows se aplica a ese trabajo.</p><div class="row"><div><label>Factura fiscal</label><button type="button" class="secondary" data-test-printer="factura">Probar impresión de factura</button></div><div><label>Orden de cocina</label><button type="button" class="secondary" data-test-printer="cocina">Probar impresión de cocina</button></div><div><label>Cuenta del cliente</label><button type="button" class="secondary" data-test-printer="cuenta">Probar impresión de cuenta</button></div></div>';
+  panel.innerHTML='<h2>Impresoras</h2><p class="muted">Configure una impresora preferida para cada tipo. Al imprimir, se abrirá el diálogo de Windows con esa impresora preseleccionada. Puede cambiarla antes de pulsar Imprimir.</p><div class="row"><div><label>Factura fiscal</label><select data-printer-kind="factura"><option value="">Usar impresora predeterminada</option></select><button type="button" class="secondary" data-test-printer="factura">Probar impresión de factura</button></div><div><label>Orden de cocina</label><select data-printer-kind="cocina"><option value="">Usar impresora predeterminada</option></select><button type="button" class="secondary" data-test-printer="cocina">Probar impresión de cocina</button></div><div><label>Cuenta del cliente</label><select data-printer-kind="cuenta"><option value="">Usar impresora predeterminada</option></select><button type="button" class="secondary" data-test-printer="cuenta">Probar impresión de cuenta</button></div></div><p class="muted" id="printerPreferenceStatus" aria-live="polite">Cargando impresoras...</p>';
   host.appendChild(panel);
+  async function loadPrinterChoices(){
+    const status=panel.querySelector('#printerPreferenceStatus');
+    try{
+      const result=await window.aromasPrint.listPrinters();
+      panel.querySelectorAll('[data-printer-kind]').forEach(select=>{
+        const kind=select.dataset.printerKind, selected=(result.preferences||{})[kind]||'';
+        select.innerHTML='<option value="">Usar impresora predeterminada</option>';
+        (result.printers||[]).forEach(printer=>{
+          const option=document.createElement('option');
+          option.value=printer.name;
+          option.textContent=printer.displayName+(printer.isDefault?' (predeterminada)':'');
+          select.appendChild(option);
+        });
+        select.value=selected;
+        select.onchange=async()=>{
+          try{
+            await window.aromasPrint.savePrinter(kind,select.value);
+            status.textContent='Preferencia guardada para '+(kind==='factura'?'factura fiscal':kind==='cocina'?'cocina':'cuenta')+'.';
+          }catch(error){status.textContent=error.message||String(error);await loadPrinterChoices();}
+        };
+      });
+      status.textContent=(result.printers||[]).length+' impresora(s) disponible(s). Las preferencias se guardan en este equipo.';
+    }catch(error){status.textContent='No se pudieron cargar las impresoras: '+(error.message||error);}
+  }
   async function test(kind){
     const label=kind==='factura'?'PRUEBA DE FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
     const testHtml='<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>@page{margin:0}body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p></body></html>';
     printWithRememberedPrinter(kind,testHtml,'Prueba');
   }
   panel.querySelectorAll('[data-test-printer]').forEach(b=>b.onclick=()=>test(b.dataset.testPrinter));
+  loadPrinterChoices();
 })();
 
 </script></body></html>
