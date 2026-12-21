@@ -73,6 +73,30 @@ ipcMain.on('aromas-diagnostics:heartbeat', (_event, data = {}) => {
   heartbeatWarningWritten = false;
 });
 
+
+ipcMain.handle('aromas-printers:list', async event => {
+  const printers = await event.sender.getPrintersAsync();
+  return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault }));
+});
+ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
+  const kind = String(request.kind || '');
+  const deviceName = String(request.deviceName || '').trim();
+  if (!['factura', 'cocina', 'cuenta'].includes(kind)) throw new Error('Tipo de impresión no válido.');
+  if (!deviceName) throw new Error('No hay una impresora asignada a esta función. Configure la impresora en Respaldo.');
+  const printers = await event.sender.getPrintersAsync();
+  if (!printers.some(printer => printer.name === deviceName)) {
+    throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
+  }
+  return new Promise((resolve, reject) => {
+    try {
+      event.sender.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
+        if (success) resolve({ success: true, printer: deviceName });
+        else reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
+      });
+    } catch (error) { reject(error); }
+  });
+});
+
 ipcMain.on('aromas-print:start', event => {
   const printWindow = BrowserWindow.fromWebContents(event.sender);
   if (!printWindow || printWindow.isDestroyed()) return;
