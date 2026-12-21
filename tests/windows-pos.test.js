@@ -29,13 +29,18 @@ test('all inline application scripts have valid JavaScript syntax', () => {
 
 test('saving an edited order is non-blocking and restores the new-order button handler', () => {
   const html = read('Aromas_POS_Replacement/index.html');
-  const saveEdit = html.match(/function saveEdit\\(\\)\\{([\\s\\S]*?)\\nfunction /);
-  const resetForm = html.match(/function resetForm\\(\\)\\{([\\s\\S]*?)\\}/);
-  assert.ok(saveEdit, 'saveEdit function must exist');
-  assert.ok(resetForm, 'resetForm function must exist');
-  assert.ok(!saveEdit[1].includes('alert('), 'saving changes must not open a blocking native dialog');
-  assert.ok(saveEdit[1].includes('showPosMessage('), 'save confirmation must use a non-blocking toast');
-  assert.ok(resetForm[1].includes('saveOrder').includes ? true : resetForm[1].includes("onclick=orderPlace"));
+  const saveStart = html.indexOf('function saveEdit(){');
+  const saveEnd = html.indexOf('function addPayment(', saveStart);
+  const resetStart = html.indexOf('function resetForm(){');
+  const resetEnd = html.indexOf('function paid(', resetStart);
+  assert.ok(saveStart >= 0 && saveEnd > saveStart, 'saveEdit function must exist');
+  assert.ok(resetStart >= 0 && resetEnd > resetStart, 'resetForm function must exist');
+  const saveEdit = html.slice(saveStart, saveEnd);
+  const resetForm = html.slice(resetStart, resetEnd);
+  assert.ok(!saveEdit.includes('alert('), 'saving changes must not open a blocking native dialog');
+  assert.ok(saveEdit.includes('showPosMessage('), 'save confirmation must use a non-blocking toast');
+  assert.ok(resetForm.includes("document.getElementById('saveOrder').onclick=orderPlace;"),
+    'resetting after an edit must restore the new-order button action');
 });
 
 test('core POS workflows remain present in the Windows application', () => {
