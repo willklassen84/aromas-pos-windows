@@ -55,18 +55,33 @@ test('test command is defined and the packaged app remains independent of test f
   assert.ok(!pkg.build.files.some((entry) => entry.includes('tests')));
 });
 
-test('diagnostics monitor renderer health without recording field contents', () => {
+test('diagnostics distinguish background throttling and identify fields without recording field contents', () => {
   const html = read('Aromas_POS_Replacement/index.html');
   const main = read('main.js');
   const preload = read('preload.js');
   assert.ok(html.includes('field-focus'));
   assert.ok(html.includes('field-input'));
   assert.ok(html.includes('diag.heartbeat'));
+  assert.ok(html.includes('document.visibilityState'));
+  assert.ok(html.includes('associatedLabel'));
   assert.ok(html.includes('Ejecutar autodiagnóstico'));
   assert.ok(main.includes("aromas-diagnostics:export"));
   assert.ok(main.includes("renderer-heartbeat-missed"));
+  assert.ok(main.includes('heartbeatEligible'));
+  assert.ok(main.includes('backgroundThrottling: false'));
   assert.ok(preload.includes('aromasDiagnostics'));
   assert.ok(!html.includes('event.target.value, screen'));
+});
+
+test('receipt and invoice printing run through Electron print API instead of blocking window.print()', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  const main = read('main.js');
+  const preload = read('preload.js');
+  assert.ok(html.includes('window.aromasPrint.start()'));
+  assert.ok(!html.includes('window.print()'));
+  assert.ok(main.includes("aromas-print:start"));
+  assert.ok(main.includes('webContents.print'));
+  assert.ok(preload.includes("ipcRenderer.send('aromas-print:start')"));
 });
 
 test('invoice archive and printout contain no invoice numbering or timbrado feature', () => {
