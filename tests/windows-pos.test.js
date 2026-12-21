@@ -95,8 +95,12 @@ test('receipt and invoice printing run through Electron print API instead of blo
   const html = read('Aromas_POS_Replacement/index.html');
   const main = read('main.js');
   const preload = read('preload.js');
-  assert.ok(html.includes('window.aromasPrint.print(kind,device,documentHtml)'));
-  assert.ok(html.includes("window.aromasPrint.print('factura',device,invoiceHtml)"));
+  assert.match(html, /async function printWithRememberedPrinter\(kind,\s*html,\s*successLabel\)/);
+  assert.ok(html.includes("printWithRememberedPrinter(kind,documentHtml,'Enviado a')"));
+  assert.ok(html.includes("printWithRememberedPrinter('factura',invoiceHtml,'Factura enviada a')"));
+  assert.ok(html.includes('await window.aromasPrint.listPrinters()'));
+  assert.ok(html.includes('await window.aromasPrint.print(kind,device,html)'));
+  assert.ok(html.includes("localStorage.getItem(key)||''"));
   assert.ok(!html.includes('window.print()'));
   assert.ok(main.includes("aromas-printers:print"));
   assert.ok(main.includes('printWindow.webContents.print'));
@@ -145,6 +149,7 @@ test('printer setup requires explicit selection acceptance and saving before sil
   assert.ok(html.includes("accept.textContent='Aceptar'"));
   assert.ok(html.includes("id=\"savePrinterRouting\""));
   assert.ok(html.includes("localStorage.setItem(keys[kind],selected[kind])"));
-  assert.ok(html.includes("window.aromasPrint.print(kind,device,testHtml)"));
+  assert.ok(html.includes("printWithRememberedPrinter(kind,testHtml,'Prueba enviada a')"));
+  assert.ok(html.includes("data-test-printer=\"cocina\""));
   assert.ok(html.includes("Pulse Guardar cambios para conservarla."));
 });
