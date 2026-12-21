@@ -91,9 +91,12 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
     try {
       event.sender.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
         const printWindow = require('electron').BrowserWindow.fromWebContents(event.sender);
-        if (success) resolve({ success: true, printer: deviceName });
-        else reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
-        if (printWindow && !printWindow.isDestroyed()) printWindow.close();
+        if (success) {
+          resolve({ success: true, printer: deviceName });
+          if (printWindow && !printWindow.isDestroyed()) printWindow.close();
+        } else {
+          reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
+        }
       });
     } catch (error) { reject(error); }
   });
