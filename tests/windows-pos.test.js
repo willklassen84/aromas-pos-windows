@@ -100,6 +100,9 @@ test('receipt and invoice printing run through Electron print API instead of blo
   assert.ok(!html.includes('window.print()'));
   assert.ok(main.includes("aromas-printers:print"));
   assert.ok(main.includes('printWindow.webContents.print'));
+  assert.match(main, /show:\s*true/);
+  assert.ok(main.includes("writeDiagnostic('print-request'"));
+  assert.ok(main.includes("writeDiagnostic('print-job-result'"));
   assert.ok(preload.includes("ipcRenderer.invoke('aromas-printers:print'"));
 });
 
