@@ -34,7 +34,6 @@ contextBridge.exposeInMainWorld('aromasDiagnostics', {
 contextBridge.exposeInMainWorld('aromasPrint', {
 
   listPrinters: () => ipcRenderer.invoke('aromas-printers:list'),
-  print: (kind, deviceName) => ipcRenderer.invoke('aromas-printers:print', { kind, deviceName }),
-
-  start: (kind, deviceName) => ipcRenderer.invoke('aromas-printers:print', { kind: kind || 'cuenta', deviceName })
+  print: (kind, deviceName, html) => ipcRenderer.invoke('aromas-printers:print', { kind, deviceName, html }),
+  start: (kind, deviceName, html) => ipcRenderer.invoke('aromas-printers:print', { kind: kind || 'cuenta', deviceName, html })
 });
