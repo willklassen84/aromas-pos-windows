@@ -1293,78 +1293,14 @@ if (window.aromasNetwork) {
   const panel=document.createElement('div');
   panel.className='panel';
   panel.id='printerRoutingPanel';
-  panel.innerHTML='<h2>Asignación de impresoras</h2><p class="muted">Busque y seleccione una impresora para cada función. Pulse Aceptar para confirmar cada selección y Guardar cambios para conservar la configuración. Al imprimir, el trabajo se enviará directamente a la impresora asignada, sin ventanas adicionales.</p><div id="printerRoutingStatus" class="note">Detectando impresoras instaladas...</div><div class="row"><div><label>Factura fiscal</label><div id="printerFacturaName" class="note">Sin seleccionar</div><button type="button" class="secondary" data-choose-printer="factura">Buscar impresoras</button><button type="button" class="secondary" data-test-printer="factura">Probar factura</button></div><div><label>Orden de cocina</label><div id="printerCocinaName" class="note">Sin seleccionar</div><button type="button" class="secondary" data-choose-printer="cocina">Buscar impresoras</button><button type="button" class="secondary" data-test-printer="cocina">Probar cocina</button></div><div><label>Cuenta del cliente</label><div id="printerCuentaName" class="note">Sin seleccionar</div><button type="button" class="secondary" data-choose-printer="cuenta">Buscar impresoras</button><button type="button" class="secondary" data-test-printer="cuenta">Probar cuenta</button></div></div><div class="actions"><button type="button" id="savePrinterRouting">Guardar cambios</button></div><p class="muted">Factura fiscal: impresora de hojas. Cocina y cuenta: impresora térmica POS-80C.</p>';
+  panel.innerHTML='<h2>Impresoras</h2><p class="muted">Cada vez que imprima una factura, una orden de cocina o una cuenta, se abrirá el diálogo de impresión de Windows. Allí podrá seleccionar la impresora y pulsar Imprimir. La selección de Windows se aplica a ese trabajo.</p><div class="row"><div><label>Factura fiscal</label><button type="button" class="secondary" data-test-printer="factura">Probar impresión de factura</button></div><div><label>Orden de cocina</label><button type="button" class="secondary" data-test-printer="cocina">Probar impresión de cocina</button></div><div><label>Cuenta del cliente</label><button type="button" class="secondary" data-test-printer="cuenta">Probar impresión de cuenta</button></div></div>';
   host.appendChild(panel);
-  const keys={factura:'aromas_printer_factura',cocina:'aromas_printer_cocina',cuenta:'aromas_printer_cuenta'};
-  const labels={factura:'Factura fiscal',cocina:'Orden de cocina',cuenta:'Cuenta del cliente'};
-  const defaults={factura:'HP Laser 103 107 108',cocina:'POS-80C',cuenta:'POS-80C'};
-  const selected={};
-  const saved={};
-  const status=document.getElementById('printerRoutingStatus');
-  let printers=[];
-  ['factura','cocina','cuenta'].forEach(kind=>{
-    saved[kind]=localStorage.getItem(keys[kind])||'';
-    selected[kind]=saved[kind];
-    renderSelected(kind);
-  });
-  function renderSelected(kind){
-    const el=document.getElementById('printer'+kind[0].toUpperCase()+kind.slice(1)+'Name');
-    if(el)el.textContent=selected[kind]||'Sin seleccionar';
-  }
-  async function load(){
-    try{
-      printers=await window.aromasPrint.listPrinters();
-      if(!printers.length){status.textContent='Windows no informó impresoras instaladas. Conecte las impresoras y vuelva a buscar.';return;}
-      ['factura','cocina','cuenta'].forEach(kind=>{
-        if(!selected[kind]&&printers.some(p=>p.name===defaults[kind]))selected[kind]=defaults[kind];
-        if(selected[kind]&&!printers.some(p=>p.name===selected[kind]))status.textContent='Atención: '+selected[kind]+' ya no está instalada. Elija otra impresora.';
-        renderSelected(kind);
-      });
-      if(!status.textContent.startsWith('Atención:'))status.textContent='Impresoras encontradas: '+printers.length+'. Seleccione las asignaciones y pulse Guardar cambios.';
-    }catch(error){status.textContent='No se pudieron consultar las impresoras: '+(error.message||error);}
-  }
-  async function choose(kind){
-    const button=panel.querySelector('[data-choose-printer="'+kind+'"]');
-    button.disabled=true;
-    try{
-      printers=await window.aromasPrint.listPrinters();
-      if(!printers.length){status.textContent='Windows no encontró impresoras instaladas.';return;}
-      const overlay=document.createElement('div');
-      overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:16px';
-      const dialog=document.createElement('div');
-      dialog.className='panel';
-      dialog.style.cssText='width:min(440px,100%);max-height:85vh;overflow:auto;margin:0;background:var(--panel,#fff);box-shadow:0 12px 40px #0006';
-      const title=document.createElement('h2');title.textContent='Seleccionar impresora: '+labels[kind];
-      const select=document.createElement('select');select.style.cssText='width:100%;margin:12px 0;padding:12px;font-size:16px';
-      select.innerHTML='<option value="">-- Seleccione impresora --</option>'+printers.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.displayName)+(p.isDefault?' (predeterminada)':'')+'</option>').join('');
-      select.value=selected[kind]||'';
-      const actions=document.createElement('div');actions.className='actions';
-      const accept=document.createElement('button');accept.type='button';accept.textContent='Aceptar';
-      const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';
-      accept.onclick=()=>{if(!select.value){status.textContent='Seleccione una impresora antes de aceptar.';return;}selected[kind]=select.value;renderSelected(kind);status.textContent='Selección preparada para '+labels[kind]+'. Pulse Guardar cambios para conservarla.';overlay.remove();};
-      cancel.onclick=()=>overlay.remove();
-      actions.append(accept,cancel);dialog.append(title,select,actions);overlay.appendChild(dialog);document.body.appendChild(overlay);select.focus();
-    }catch(error){status.textContent='No se pudieron buscar impresoras: '+(error.message||error);}
-    finally{button.disabled=false;}
-  }
-  document.getElementById('savePrinterRouting').onclick=()=>{
-    ['factura','cocina','cuenta'].forEach(kind=>{
-      if(selected[kind])localStorage.setItem(keys[kind],selected[kind]);
-      else localStorage.removeItem(keys[kind]);
-      saved[kind]=selected[kind];
-    });
-    status.textContent='Configuración guardada correctamente en esta computadora.';
-  };
   async function test(kind){
-    const device=selected[kind];
-    if(!device)return showPosMessage('Seleccione y guarde primero una impresora para '+labels[kind]+'.');
-    const label=kind==='factura'?'FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
+    const label=kind==='factura'?'PRUEBA DE FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
     const testHtml='<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>@page{margin:0}body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p></body></html>';
-    printWithRememberedPrinter(kind,testHtml,'Prueba enviada a');
+    printWithRememberedPrinter(kind,testHtml,'Prueba');
   }
-  panel.querySelectorAll('[data-choose-printer]').forEach(b=>b.onclick=()=>choose(b.dataset.choosePrinter));
   panel.querySelectorAll('[data-test-printer]').forEach(b=>b.onclick=()=>test(b.dataset.testPrinter));
-  load();
 })();
 
 </script></body></html>
