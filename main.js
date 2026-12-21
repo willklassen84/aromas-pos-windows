@@ -11,6 +11,16 @@ let mainWindow;
 let networkServer;
 let networkToken = '';
 let latestState = { products: [], orders: [], exteriorTables: [] };
+const printerPreferencesPath = () => path.join(app.getPath('userData'), 'printer-preferences.json');
+function readPrinterPreferences() {
+  try { const saved = JSON.parse(fs.readFileSync(printerPreferencesPath(), 'utf8')); return saved && typeof saved === 'object' ? saved : {}; }
+  catch (_) { return {}; }
+}
+function writePrinterPreferences(preferences) {
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(printerPreferencesPath(), JSON.stringify(preferences, null, 2), 'utf8');
+  return preferences;
+}
 const pendingRequests = new Map();
 
 // Lightweight diagnostics for intermittent Windows input/focus freezes.
@@ -77,14 +87,28 @@ ipcMain.on('aromas-diagnostics:heartbeat', (_event, data = {}) => {
 ipcMain.handle('aromas-app:version', () => app.getVersion());
 ipcMain.handle('aromas-printers:list', async event => {
   const printers = await event.sender.getPrintersAsync();
-  return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault }));
+  return { printers: printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault })), preferences: readPrinterPreferences() };
+});
+ipcMain.handle('aromas-printers:save', async (event, request = {}) => {
+  const kind = String(request.kind || '');
+  const deviceName = String(request.deviceName || '');
+  if (!['factura', 'cocina', 'cuenta'].includes(kind)) throw new Error('Tipo de impresión no válido.');
+  const printers = await event.sender.getPrintersAsync();
+  if (deviceName && !printers.some(printer => printer.name === deviceName)) throw new Error('La impresora seleccionada ya no está disponible.');
+  const preferences = readPrinterPreferences();
+  if (deviceName) preferences[kind] = deviceName; else delete preferences[kind];
+  writePrinterPreferences(preferences);
+  writeDiagnostic('printer-preference-saved', { kind, deviceName });
+  return { success: true, preferences };
 });
 ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   const kind = String(request.kind || '');
   const documentHtml = String(request.html || '');
   if (!['factura', 'cocina', 'cuenta'].includes(kind)) throw new Error('Tipo de impresión no válido.');
   if (!documentHtml || documentHtml.length > 2000000) throw new Error('El documento de impresión está vacío o es demasiado grande.');
-  writeDiagnostic('print-request', { kind, mode: 'windows-dialog', htmlLength: documentHtml.length });
+  const preferences = readPrinterPreferences();
+  const deviceName = String(preferences[kind] || request.deviceName || '');
+  writeDiagnostic('print-request', { kind, mode: 'windows-dialog', deviceName, htmlLength: documentHtml.length });
   const printWindow = new BrowserWindow({
     show: true,
     width: 900,
@@ -114,7 +138,7 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
     writeDiagnostic('print-page-size', { kind, widthMicrons: pageSize.width, heightMicrons: pageSize.height });
 
     await new Promise((resolve, reject) => {
-      printWindow.webContents.print({ silent: false, printBackground: true, pageSize }, (success, failureReason) => {
+      printWindow.webContents.print({ silent: false, deviceName, printBackground: true, pageSize }, (success, failureReason) => {
         writeDiagnostic('print-job-result', {
           kind, mode: 'windows-dialog', success,
           failureReason: failureReason || ''
