@@ -99,8 +99,26 @@ ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   try {
     await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(documentHtml));
     writeDiagnostic('print-document-loaded', { kind, deviceName, windowId: printWindow.id });
+
+    // Thermal receipts need an explicit custom paper size. Chromium does not
+    // accept "80mm auto" as a valid @page size, so measure the rendered ticket
+    // and pass its actual height to the Windows printer in microns.
+    const pageSize = kind === 'factura'
+      ? { width: 215000, height: 321000 }
+      : await printWindow.webContents.executeJavaScript(`(() => {
+          const heightPx = Math.max(
+            document.documentElement ? document.documentElement.scrollHeight : 0,
+            document.body ? document.body.scrollHeight : 0
+          );
+          return {
+            width: 80000,
+            height: Math.min(1000000, Math.max(30000, Math.ceil(heightPx * 25400 / 96) + 3000))
+          };
+        })()`);
+    writeDiagnostic('print-page-size', { kind, deviceName, widthMicrons: pageSize.width, heightMicrons: pageSize.height });
+
     await new Promise((resolve, reject) => {
-      printWindow.webContents.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
+      printWindow.webContents.print({ silent: true, deviceName, printBackground: true, pageSize }, (success, failureReason) => {
         writeDiagnostic('print-job-result', {
           kind, deviceName, success,
           failureReason: failureReason || ''
