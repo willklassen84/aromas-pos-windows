@@ -1278,7 +1278,7 @@ if (window.aromasNetwork) {
     const w=window.open('','_blank','width=420,height=500');
     if(!w)return showPosMessage('Permita ventanas emergentes para la prueba de impresión.');
     const label=kind==='factura'?'FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p><script>window.onload=()=>window.aromasPrint.start(\''+kind+'\','+JSON.stringify(device)+')<\\/script></body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p><script>window.onload=()=>window.aromasPrint.start(\''+kind+'\','+JSON.stringify(device)+').catch(error=>alert(error.message))<\\/script></body></html>');
     w.document.close();
   }
   panel.querySelectorAll('[data-test-printer]').forEach(b=>b.onclick=()=>test(b.dataset.testPrinter));
