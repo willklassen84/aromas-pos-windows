@@ -672,9 +672,9 @@ function renderCustomers(){
  const box=document.getElementById('customerTable');
  if(!box)return;
  const query=(document.getElementById('customerSearch')?.value||'').trim().toLocaleLowerCase();
- const normalizedQuery=query.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+ const normalizedQuery=query.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const filtered=customers.slice().filter(c=>{
-  const searchable=[c.name,c.document,c.phone,c.address].join(' ').toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  const searchable=[c.name,c.document,c.phone,c.address].join(' ').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   return searchable.includes(normalizedQuery);
  }).sort((a,b)=>a.name.localeCompare(b.name));
  if(!filtered.length){
