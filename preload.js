@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('aromasUpdates', {
+  getVersion: () => ipcRenderer.invoke('aromas-app:version'),
   check: () => ipcRenderer.invoke('aromas-updates:check'),
   download: () => ipcRenderer.invoke('aromas-updates:download'),
   install: () => ipcRenderer.invoke('aromas-updates:install'),
