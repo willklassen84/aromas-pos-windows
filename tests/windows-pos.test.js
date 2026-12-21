@@ -136,3 +136,15 @@ test('facturas automatically save or update customer records without duplicates'
   assert.match(html, /renderCustomers\(\)/);
   assert.match(html, /renderCustomerSelect\(\)/);
 });
+
+test('printer setup requires explicit selection acceptance and saving before silent routing', () => {
+  const html = read('Aromas_POS_Replacement/index.html');
+  assert.ok(html.includes('data-choose-printer="factura"'));
+  assert.ok(html.includes('data-choose-printer="cocina"'));
+  assert.ok(html.includes('data-choose-printer="cuenta"'));
+  assert.ok(html.includes("accept.textContent='Aceptar'"));
+  assert.ok(html.includes("id=\"savePrinterRouting\""));
+  assert.ok(html.includes("localStorage.setItem(keys[kind],selected[kind])"));
+  assert.ok(html.includes("window.aromasPrint.print(kind,device,testHtml)"));
+  assert.ok(html.includes("Pulse Guardar cambios para conservarla."));
+});
