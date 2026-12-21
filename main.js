@@ -81,27 +81,26 @@ ipcMain.handle('aromas-printers:list', async event => {
 ipcMain.handle('aromas-printers:print', async (event, request = {}) => {
   const kind = String(request.kind || '');
   const deviceName = String(request.deviceName || '').trim();
+  const documentHtml = String(request.html || '');
   if (!['factura', 'cocina', 'cuenta'].includes(kind)) throw new Error('Tipo de impresión no válido.');
   if (!deviceName) throw new Error('No hay una impresora asignada a esta función. Configure la impresora en Respaldo.');
+  if (!documentHtml || documentHtml.length > 2000000) throw new Error('El documento de impresión está vacío o es demasiado grande.');
   const printers = await event.sender.getPrintersAsync();
-  if (!printers.some(printer => printer.name === deviceName)) {
-    throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
-  }
-  return new Promise((resolve, reject) => {
-    try {
-      event.sender.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
-        const printWindow = require('electron').BrowserWindow.fromWebContents(event.sender);
-        if (success) {
-          resolve({ success: true, printer: deviceName });
-          if (printWindow && !printWindow.isDestroyed()) printWindow.close();
-        } else {
-          reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
-        }
+  if (!printers.some(printer => printer.name === deviceName)) throw new Error('La impresora configurada no está disponible: ' + deviceName + '. No se envió el trabajo a otra impresora.');
+  const printWindow = new BrowserWindow({ show: false, width: 900, height: 1200, autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  try {
+    await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(documentHtml));
+    await new Promise((resolve, reject) => {
+      printWindow.webContents.print({ silent: true, deviceName, printBackground: true }, (success, failureReason) => {
+        if (success) resolve();
+        else reject(new Error('No se pudo imprimir en ' + deviceName + ': ' + (failureReason || 'Error de impresión')));
       });
-    } catch (error) { reject(error); }
-  });
+    });
+    return { success: true, printer: deviceName, kind };
+  } finally {
+    if (!printWindow.isDestroyed()) printWindow.close();
+  }
 });
-
 ipcMain.on('aromas-print:start', event => {
   const printWindow = BrowserWindow.fromWebContents(event.sender);
   if (!printWindow || printWindow.isDestroyed()) return;
