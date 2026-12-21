@@ -933,7 +933,7 @@ renderAll();
  const box=document.querySelector('#datos .panel');
  if(!box || document.getElementById('checkUpdates'))return;
  const wrap=document.createElement('div');wrap.className='panel';
- wrap.innerHTML='<h3>Actualizaciones</h3><p class="muted">Compruebe si hay una versión nueva del sistema.</p><div class="actions"><button id="checkUpdates">Buscar actualizaciones</button><button id="downloadUpdate" class="good" style="display:none">Descargar actualización</button><button id="installUpdate" class="good" style="display:none">Instalar y reiniciar</button></div><p id="updateStatus" class="muted">Versión instalada: 1.1.18</p>';
+ wrap.innerHTML='<h3>Actualizaciones</h3><p class="muted">Compruebe si hay una versión nueva del sistema.</p><div class="actions"><button id="checkUpdates">Buscar actualizaciones</button><button id="downloadUpdate" class="good" style="display:none">Descargar actualización</button><button id="installUpdate" class="good" style="display:none">Instalar y reiniciar</button></div><p id="updateStatus" class="muted">Versión instalada: 1.1.32</p>';
  box.appendChild(wrap);
  const status=document.getElementById('updateStatus'),download=document.getElementById('downloadUpdate'),install=document.getElementById('installUpdate');
  if(!window.aromasUpdates){status.textContent='El actualizador estará disponible en la versión instalada de Windows.';document.getElementById('checkUpdates').disabled=true;return;}
