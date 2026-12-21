@@ -31,3 +31,6 @@ contextBridge.exposeInMainWorld('aromasDiagnostics', {
   heartbeat: (data) => ipcRenderer.send('aromas-diagnostics:heartbeat', data),
   exportReport: () => ipcRenderer.invoke('aromas-diagnostics:export')
 });
+contextBridge.exposeInMainWorld('aromasPrint', {
+  start: () => ipcRenderer.send('aromas-print:start')
+});
