@@ -1319,7 +1319,7 @@ if (window.aromasNetwork) {
     const device=selected[kind];
     if(!device)return showPosMessage('Seleccione y guarde primero una impresora para '+labels[kind]+'.');
     const label=kind==='factura'?'FACTURA FISCAL':kind==='cocina'?'PRUEBA DE COCINA':'PRUEBA DE CUENTA';
-    const testHtml='<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>@page{size:80mm auto;margin:0}body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p></body></html>';
+    const testHtml='<!doctype html><html><head><meta charset="utf-8"><title>Prueba de impresión</title><style>@page{size:80mm auto;margin:0}body{font:18px Arial;text-align:center;padding:20px}</style></head><body><h2>RESTAURANTE AROMA\'S</h2><h3>'+label+'</h3><p>Prueba de impresora</p><p>'+new Date().toLocaleString('es-PY')+'</p></body></html>';
     window.aromasPrint.print(kind,device,testHtml).then(()=>{status.textContent='Prueba enviada a '+device+'.'}).catch(error=>{status.textContent=error.message||String(error);});
   }
   panel.querySelectorAll('[data-choose-printer]').forEach(b=>b.onclick=()=>choose(b.dataset.choosePrinter));
