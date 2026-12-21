@@ -98,13 +98,14 @@ test('receipt and invoice printing run through Electron print API instead of blo
   assert.match(html, /async function printWithRememberedPrinter\(kind,\s*html,\s*successLabel\)/);
   assert.ok(html.includes("printWithRememberedPrinter(kind,documentHtml,'Enviado a')"));
   assert.ok(html.includes("printWithRememberedPrinter('factura',invoiceHtml,'Factura enviada a')"));
-  assert.ok(html.includes('await window.aromasPrint.listPrinters()'));
-  assert.ok(html.includes('await window.aromasPrint.print(kind,device,html)'));
-  assert.ok(html.includes("localStorage.getItem(key)||''"));
+  assert.ok(html.includes("await window.aromasPrint.print(kind,'',html)"));
+  assert.ok(main.includes("silent: false, printBackground: true, pageSize"));
+  assert.match(main, /show:\s*true/);
+  assert.ok(main.includes("mode: 'windows-dialog'"));
   assert.ok(!html.includes('window.print()'));
   assert.ok(main.includes("aromas-printers:print"));
   assert.ok(main.includes('printWindow.webContents.print'));
-  assert.match(main, /show:\s*false/);
+  assert.match(main, /show:\s*true/);
   assert.ok(main.includes("writeDiagnostic('print-request'"));
   assert.ok(main.includes("writeDiagnostic('print-job-result'"));
   assert.ok(preload.includes("ipcRenderer.invoke('aromas-printers:print'"));
@@ -141,15 +142,12 @@ test('facturas automatically save or update customer records without duplicates'
   assert.match(html, /renderCustomerSelect\(\)/);
 });
 
-test('printer setup requires explicit selection acceptance and saving before silent routing', () => {
+test('printer test buttons use the Windows print dialog rather than saved printer assignments', () => {
   const html = read('Aromas_POS_Replacement/index.html');
-  assert.ok(html.includes('data-choose-printer="factura"'));
-  assert.ok(html.includes('data-choose-printer="cocina"'));
-  assert.ok(html.includes('data-choose-printer="cuenta"'));
-  assert.ok(html.includes("accept.textContent='Aceptar'"));
-  assert.ok(html.includes("id=\"savePrinterRouting\""));
-  assert.ok(html.includes("localStorage.setItem(keys[kind],selected[kind])"));
-  assert.ok(html.includes("printWithRememberedPrinter(kind,testHtml,'Prueba enviada a')"));
-  assert.ok(html.includes("data-test-printer=\"cocina\""));
-  assert.ok(html.includes("Pulse Guardar cambios para conservarla."));
+  assert.ok(html.includes('id="printerRoutingPanel"'));
+  assert.ok(html.includes('se abrirá el diálogo de impresión de Windows'));
+  assert.ok(html.includes('data-test-printer="factura"'));
+  assert.ok(html.includes('data-test-printer="cocina"'));
+  assert.ok(html.includes('data-test-printer="cuenta"'));
+  assert.ok(!html.includes('id="savePrinterRouting"'));
 });
