@@ -18,10 +18,12 @@ test('all inline application scripts have valid JavaScript syntax', () => {
     .filter((match) => !/\bsrc\s*=/.test(match[1]));
   assert.ok(scripts.length > 0, 'Expected at least one inline application script');
   scripts.forEach((match, index) => {
-    assert.doesNotThrow(
-      () => new vm.Script(match[2], { filename: `index.html inline script ${index + 1}` }),
-      `Inline script ${index + 1} must parse`
-    );
+    try {
+      new vm.Script(match[2], { filename: `index.html inline script ${index + 1}` });
+    } catch (error) {
+      console.error(`Inline script ${index + 1} parse failure:`, error.stack);
+      throw error;
+    }
   });
 });
 
@@ -77,11 +79,12 @@ test('receipt and invoice printing run through Electron print API instead of blo
   const html = read('Aromas_POS_Replacement/index.html');
   const main = read('main.js');
   const preload = read('preload.js');
-  assert.ok(html.includes('window.aromasPrint.start()'));
+  assert.ok(html.includes('window.aromasPrint.print(kind,device,documentHtml)'));
+  assert.ok(html.includes("window.aromasPrint.print('factura',device,invoiceHtml)"));
   assert.ok(!html.includes('window.print()'));
-  assert.ok(main.includes("aromas-print:start"));
-  assert.ok(main.includes('webContents.print'));
-  assert.ok(preload.includes("ipcRenderer.send('aromas-print:start')"));
+  assert.ok(main.includes("aromas-printers:print"));
+  assert.ok(main.includes('printWindow.webContents.print'));
+  assert.ok(preload.includes("ipcRenderer.invoke('aromas-printers:print'"));
 });
 
 test('invoice archive and printout contain no invoice numbering or timbrado feature', () => {
